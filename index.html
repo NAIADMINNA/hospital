@@ -12,6 +12,7 @@
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
   <style>
     body {
       font-family: 'Sarabun', 'Prompt', sans-serif;
@@ -55,6 +56,15 @@
     .btn-pdf:hover {
       transform: translateY(-1px);
       box-shadow: 0 8px 20px -4px rgba(185, 28, 28, 0.42);
+    }
+    .btn-word {
+      background: linear-gradient(135deg, #1e40af 0%, #2b579a 100%);
+      box-shadow: 0 6px 16px -4px rgba(30, 64, 175, 0.32);
+      transition: all 0.2s ease;
+    }
+    .btn-word:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px -4px rgba(30, 64, 175, 0.42);
     }
     .tab-btn {
       transition: all 0.2s ease;
@@ -169,6 +179,13 @@
               <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
             </svg>
             <span id="pdfBtnText">ส่งออก Info (.pdf)</span>
+          </button>
+
+          <button id="exportDocxBtn" type="button" class="btn-word text-white font-heading font-semibold px-4 py-2.5 rounded-xl inline-flex items-center justify-center gap-2 text-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span id="docxBtnText">ส่งออก Info (.docx)</span>
           </button>
         </div>
       </div>
@@ -525,6 +542,8 @@
     const exportBtn = document.getElementById('exportBtn');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
     const pdfBtnText = document.getElementById('pdfBtnText');
+    const exportDocxBtn = document.getElementById('exportDocxBtn');
+    const docxBtnText = document.getElementById('docxBtnText');
     const sampleBtn = document.getElementById('sampleBtn');
     const autoExportToggle = document.getElementById('autoExportToggle');
     const normalizeToggle = document.getElementById('normalizeToggle');
@@ -579,6 +598,10 @@
 
     exportPdfBtn.addEventListener('click', () => {
       if (processedData) exportInfographicPdf(processedData);
+    });
+
+    exportDocxBtn.addEventListener('click', () => {
+      if (processedData) exportInfographicDocx(processedData);
     });
 
     sampleBtn.addEventListener('click', () => {
@@ -1102,6 +1125,405 @@
       } finally {
         pdfBtnText.textContent = 'ส่งออก Info (.pdf)';
         exportPdfBtn.disabled = false;
+      }
+    }
+
+
+    function dataUrlToUint8Array(dataUrl) {
+      const base64 = dataUrl.split(',')[1];
+      const binary = atob(base64);
+      const len = binary.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i);
+      return bytes;
+    }
+
+    async function exportInfographicDocx(d) {
+      if (!window.docx) {
+        showStatus('ไม่สามารถโหลดไลบรารีสร้างไฟล์ Word ได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต', true);
+        return;
+      }
+      const wasHidden = infographicSection.classList.contains('hidden');
+      try {
+        docxBtnText.textContent = 'กำลังสร้าง Word...';
+        exportDocxBtn.disabled = true;
+
+        // Ensure daily chart canvas is rendered before capturing
+        if (wasHidden) {
+          switchTab('info');
+          await new Promise(res => setTimeout(res, 220));
+        } else {
+          renderInfoDailyChart(d);
+          await new Promise(res => setTimeout(res, 100));
+        }
+
+        const {
+          Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell,
+          WidthType, AlignmentType, ShadingType, BorderStyle, ImageRun,
+          VerticalAlign, convertMillimetersToTwip
+        } = window.docx;
+
+        const FONT_TH = 'TH Sarabun New';
+        const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+        const noBorders = { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder, insideHorizontal: noBorder, insideVertical: noBorder };
+        const thinBorder = (color = 'CBD5E1', size = 4) => ({ style: BorderStyle.SINGLE, size, color });
+
+        const makeRun = (text, sizePt = 12, bold = false, color = '1E293B') => new TextRun({
+          text: String(text),
+          font: FONT_TH,
+          size: Math.round(sizePt * 2),
+          bold,
+          color
+        });
+
+        const makePara = (runs, align = AlignmentType.LEFT, spaceAfter = 40, spaceBefore = 0) => new Paragraph({
+          alignment: align,
+          spacing: { before: spaceBefore, after: spaceAfter, line: 240 },
+          children: Array.isArray(runs) ? runs : [runs]
+        });
+
+        const spacer = (afterTwip = 100) => new Paragraph({ spacing: { before: 0, after: afterTwip }, children: [makeRun('', 4)] });
+
+        const pctActive = d.totalRecords ? (d.activeCount / d.totalRecords * 100).toFixed(1) : '0.0';
+        const pctCancel = d.totalRecords ? (d.cancelCount / d.totalRecords * 100).toFixed(1) : '0.0';
+        const pct6m = d.activeCount ? (d.dur6m / d.activeCount * 100).toFixed(1) : '0.0';
+        const pct1y = d.activeCount ? (d.dur1y / d.activeCount * 100).toFixed(1) : '0.0';
+        const pctOth = d.activeCount ? (d.durOth / d.activeCount * 100).toFixed(1) : '0.0';
+        const insShare = d.activeCount ? (d.totalInsCompanyActive / d.activeCount * 100).toFixed(1) : '0.0';
+        const hospShare = d.activeCount ? (d.totalHospitalActive / d.activeCount * 100).toFixed(1) : '0.0';
+        const todayThai = new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' });
+
+        // 1. Top Executive Banner
+        const bannerTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 76, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: '1F3864' },
+                  margins: { top: 140, bottom: 140, left: 180, right: 140 },
+                  verticalAlign: VerticalAlign.CENTER,
+                  children: [
+                    makePara(makeRun('EXECUTIVE INFOGRAPHIC SUMMARY', 10, true, 'DBEAFE'), AlignmentType.LEFT, 20),
+                    makePara(makeRun('รายงานสรุปข้อมูลการทำประกันสุขภาพคนต่างด้าว', 21, true, 'FFFFFF'), AlignmentType.LEFT, 30),
+                    makePara(makeRun(`ช่วงข้อมูล: ${d.periodText}`, 12.5, false, 'DBEAFE'), AlignmentType.LEFT, 0)
+                  ]
+                }),
+                new TableCell({
+                  width: { size: 24, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: '1F3864' },
+                  margins: { top: 140, bottom: 140, left: 100, right: 180 },
+                  verticalAlign: VerticalAlign.CENTER,
+                  children: [
+                    makePara(makeRun('วันที่ออกรายงาน', 10.5, false, 'DBEAFE'), AlignmentType.RIGHT, 20),
+                    makePara(makeRun(todayThai, 14.5, true, 'FFFFFF'), AlignmentType.RIGHT, 0)
+                  ]
+                })
+              ]
+            })
+          ]
+        });
+
+        // 2. 4 KPI Hero Cards
+        const kpiDefs = [
+          { top: '1F3864', lbl: 'กรมธรรม์ Active', val: d.activeCount.toLocaleString(), sub: `${pctActive}% ของทั้งหมด`, vCol: '1F3864', sCol: '548235' },
+          { top: '2E75B6', lbl: 'บริษัทประกัน / โรงพยาบาล', val: d.distinctIns.toLocaleString(), sub: `บ.ประกัน ${d.distinctInsCompanies} • รพ. ${d.distinctHospitals}`, vCol: '2E75B6', sCol: '64748B' },
+          { top: '548235', lbl: 'รายการทั้งหมด', val: d.totalRecords.toLocaleString(), sub: `ไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน`, vCol: '1F3864', sCol: '64748B' },
+          { top: 'C00000', lbl: 'ยกเลิกทำประกัน', val: d.cancelCount.toLocaleString(), sub: `${pctCancel}% ของทั้งหมด`, vCol: 'C00000', sCol: 'C00000' }
+        ];
+
+        const kpiCells = [];
+        kpiDefs.forEach((k, idx) => {
+          kpiCells.push(new TableCell({
+            width: { size: 23.5, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+            margins: { top: 90, bottom: 90, left: 90, right: 90 },
+            borders: {
+              top: thinBorder(k.top, 24),
+              bottom: thinBorder('CBD5E1', 4),
+              left: thinBorder('CBD5E1', 4),
+              right: thinBorder('CBD5E1', 4)
+            },
+            children: [
+              makePara(makeRun(k.lbl, 10.5, true, '64748B'), AlignmentType.CENTER, 20),
+              makePara(makeRun(k.val, 21, true, k.vCol), AlignmentType.CENTER, 20),
+              makePara(makeRun(k.sub, 10, true, k.sCol), AlignmentType.CENTER, 0)
+            ]
+          }));
+          if (idx < 3) {
+            kpiCells.push(new TableCell({
+              width: { size: 2, type: WidthType.PERCENTAGE },
+              borders: noBorders,
+              children: [makePara(makeRun('', 2))]
+            }));
+          }
+        });
+        const kpiTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [new TableRow({ children: kpiCells })]
+        });
+
+        // 3. Duration Breakdown
+        const durTitle = makePara([
+          makeRun('■ ', 11, true, '2E75B6'),
+          makeRun(`สัดส่วนระยะเวลาความคุ้มครอง (เฉพาะกรมธรรม์ Active รวม ${d.activeCount.toLocaleString()} รายการ)`, 13.5, true, '1F3864')
+        ], AlignmentType.LEFT, 50);
+
+        const w6 = Math.max(12, Math.round(parseFloat(pct6m)));
+        const w1 = Math.max(12, Math.round(parseFloat(pct1y)));
+        const wO = Math.max(10, 100 - w6 - w1);
+
+        const durBarTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: w6, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: '2E75B6' },
+                  margins: { top: 40, bottom: 40, left: 40, right: 40 },
+                  children: [makePara(makeRun(`6 เดือน (${pct6m}%)`, 10, true, 'FFFFFF'), AlignmentType.CENTER, 0)]
+                }),
+                new TableCell({
+                  width: { size: w1, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: '548235' },
+                  margins: { top: 40, bottom: 40, left: 40, right: 40 },
+                  children: [makePara(makeRun(`1 ปี (${pct1y}%)`, 10, true, 'FFFFFF'), AlignmentType.CENTER, 0)]
+                }),
+                new TableCell({
+                  width: { size: wO, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: '64748B' },
+                  margins: { top: 40, bottom: 40, left: 40, right: 40 },
+                  children: [makePara(makeRun(`อื่นๆ (${pctOth}%)`, 10, true, 'FFFFFF'), AlignmentType.CENTER, 0)]
+                })
+              ]
+            })
+          ]
+        });
+
+        const durCards = [
+          { bg: 'F2F8FC', bd: 'BFDBFE', lbl: 'ระยะ 6 เดือน (150–210 วัน)', val: `${d.dur6m.toLocaleString()} รายการ (${pct6m}%)` },
+          { bg: 'F4F9F1', bd: 'BBF7D0', lbl: 'ระยะ 1 ปี (330–395 วัน)', val: `${d.dur1y.toLocaleString()} รายการ (${pct1y}%)` },
+          { bg: 'F8FAFC', bd: 'CBD5E1', lbl: 'ระยะอื่นๆ', val: `${d.durOth.toLocaleString()} รายการ (${pctOth}%)` }
+        ];
+        const durCardCells = [];
+        durCards.forEach((dc, idx) => {
+          durCardCells.push(new TableCell({
+            width: { size: 32, type: WidthType.PERCENTAGE },
+            shading: { type: ShadingType.CLEAR, fill: dc.bg },
+            margins: { top: 60, bottom: 60, left: 80, right: 80 },
+            borders: { top: thinBorder(dc.bd), bottom: thinBorder(dc.bd), left: thinBorder(dc.bd), right: thinBorder(dc.bd) },
+            children: [
+              makePara(makeRun(dc.lbl, 10.5, true, '64748B'), AlignmentType.CENTER, 20),
+              makePara(makeRun(dc.val, 13.5, true, '1F3864'), AlignmentType.CENTER, 0)
+            ]
+          }));
+          if (idx < 2) {
+            durCardCells.push(new TableCell({
+              width: { size: 2, type: WidthType.PERCENTAGE },
+              borders: noBorders,
+              children: [makePara(makeRun('', 2))]
+            }));
+          }
+        });
+        const durCardTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [new TableRow({ children: durCardCells })]
+        });
+
+        // 4. Side-by-side TOP 5 Insurance vs TOP 5 Hospitals
+        const t5Rows = [
+          new TableRow({
+            children: [
+              new TableCell({
+                columnSpan: 2, borders: noBorders,
+                children: [makePara([makeRun('■ ', 11, true, '2E75B6'), makeRun(`TOP 5 บริษัทประกันภัย (รวม ${d.totalInsCompanyActive.toLocaleString()} ราย)`, 13, true, '1F3864')], AlignmentType.LEFT, 40)]
+              }),
+              new TableCell({ width: { size: 3, type: WidthType.PERCENTAGE }, borders: noBorders, children: [makePara(makeRun('', 2))] }),
+              new TableCell({
+                columnSpan: 2, borders: noBorders,
+                children: [makePara([makeRun('■ ', 11, true, '548235'), makeRun(`TOP 5 โรงพยาบาล (รวม ${d.totalHospitalActive.toLocaleString()} ราย)`, 13, true, '1F3864')], AlignmentType.LEFT, 40)]
+              })
+            ]
+          }),
+          new TableRow({
+            children: [
+              new TableCell({ width: { size: 37, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: '2E75B6' }, margins: { top: 55, bottom: 55, left: 90, right: 80 }, children: [makePara(makeRun('บริษัทประกันภัย', 11.5, true, 'FFFFFF'), AlignmentType.LEFT, 0)] }),
+              new TableCell({ width: { size: 11.5, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: '2E75B6' }, margins: { top: 55, bottom: 55, left: 60, right: 90 }, children: [makePara(makeRun('กรมธรรม์', 11.5, true, 'FFFFFF'), AlignmentType.RIGHT, 0)] }),
+              new TableCell({ width: { size: 3, type: WidthType.PERCENTAGE }, borders: noBorders, children: [makePara(makeRun('', 2))] }),
+              new TableCell({ width: { size: 37, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: '548235' }, margins: { top: 55, bottom: 55, left: 90, right: 80 }, children: [makePara(makeRun('โรงพยาบาล', 11.5, true, 'FFFFFF'), AlignmentType.LEFT, 0)] }),
+              new TableCell({ width: { size: 11.5, type: WidthType.PERCENTAGE }, shading: { type: ShadingType.CLEAR, fill: '548235' }, margins: { top: 55, bottom: 55, left: 60, right: 90 }, children: [makePara(makeRun('กรมธรรม์', 11.5, true, 'FFFFFF'), AlignmentType.RIGHT, 0)] })
+            ]
+          })
+        ];
+
+        for (let i = 0; i < 5; i++) {
+          const insItem = d.insCompanyAgg[i];
+          const hospItem = d.hospitalAgg[i];
+          const bgB = i % 2 === 0 ? 'FFFFFF' : 'F2F8FC';
+          const bgG = i % 2 === 0 ? 'FFFFFF' : 'F4F9F1';
+          const rowBorder = { top: noBorder, left: noBorder, right: noBorder, bottom: thinBorder('E2E8F0', 4) };
+
+          t5Rows.push(new TableRow({
+            children: [
+              new TableCell({
+                shading: { type: ShadingType.CLEAR, fill: bgB }, margins: { top: 45, bottom: 45, left: 90, right: 60 }, borders: rowBorder,
+                children: [makePara(makeRun(insItem ? `${i + 1}. ${insItem.name}` : '-', 11.5, i === 0, '1E293B'), AlignmentType.LEFT, 0)]
+              }),
+              new TableCell({
+                shading: { type: ShadingType.CLEAR, fill: bgB }, margins: { top: 45, bottom: 45, left: 40, right: 90 }, borders: rowBorder,
+                children: [makePara(makeRun(insItem ? insItem.count.toLocaleString() : '-', 11.5, true, '1F3864'), AlignmentType.RIGHT, 0)]
+              }),
+              new TableCell({ borders: noBorders, children: [makePara(makeRun('', 2))] }),
+              new TableCell({
+                shading: { type: ShadingType.CLEAR, fill: bgG }, margins: { top: 45, bottom: 45, left: 90, right: 60 }, borders: rowBorder,
+                children: [makePara(makeRun(hospItem ? `${i + 1}. ${hospItem.name}` : '-', 11.5, i === 0, '1E293B'), AlignmentType.LEFT, 0)]
+              }),
+              new TableCell({
+                shading: { type: ShadingType.CLEAR, fill: bgG }, margins: { top: 45, bottom: 45, left: 40, right: 90 }, borders: rowBorder,
+                children: [makePara(makeRun(hospItem ? hospItem.count.toLocaleString() : '-', 11.5, true, '385723'), AlignmentType.RIGHT, 0)]
+              })
+            ]
+          }));
+        }
+        const t5Table = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: t5Rows
+        });
+
+        // 5. Key Insights + Categories
+        const topIns = d.insCompanyAgg[0];
+        const topHosp = d.hospitalAgg[0];
+        const insightParas = [
+          makePara(makeRun('ประเด็นสำคัญ (Key Insights)', 12.5, true, '1F3864'), AlignmentType.LEFT, 50),
+          makePara([makeRun('• ', 11, true, '2E75B6'), makeRun('บริษัทประกันภัย: ', 11, true, '1F3864'), makeRun(`${d.totalInsCompanyActive.toLocaleString()} ราย (${insShare}%)`, 11)], AlignmentType.LEFT, 25),
+          makePara([makeRun('• ', 11, true, '2E75B6'), makeRun('โรงพยาบาล: ', 11, true, '1F3864'), makeRun(`${d.totalHospitalActive.toLocaleString()} ราย (${hospShare}%)`, 11)], AlignmentType.LEFT, 25),
+          ...(topIns ? [makePara([makeRun('• ', 11, true, '2E75B6'), makeRun('บ.ประกันอันดับ 1: ', 11, true, '1F3864'), makeRun(`${topIns.name} (${topIns.count.toLocaleString()})`, 11)], AlignmentType.LEFT, 25)] : []),
+          ...(topHosp ? [makePara([makeRun('• ', 11, true, '2E75B6'), makeRun('รพ.อันดับ 1: ', 11, true, '1F3864'), makeRun(`${topHosp.name} (${topHosp.count.toLocaleString()})`, 11)], AlignmentType.LEFT, 25)] : []),
+          ...(d.peakVal > 0 ? [makePara([makeRun('• ', 11, true, '2E75B6'), makeRun('วันเริ่มคุ้มครองสูงสุด: ', 11, true, '1F3864'), makeRun(`${d.peakDay} (${d.peakVal.toLocaleString()} ราย)`, 11)], AlignmentType.LEFT, 0)] : [])
+        ];
+
+        const catParas = [
+          makePara(makeRun('จำแนกตามประเภทคนต่างด้าว / มติ ครม. (Active)', 12.5, true, '1F3864'), AlignmentType.LEFT, 50),
+          ...d.catAgg.slice(0, 4).map((item, i) => {
+            const pct = d.activeCount ? (item.count / d.activeCount * 100).toFixed(1) : '0.0';
+            return makePara([
+              makeRun(`${i + 1}. ${item.cat}: `, 11, false, '1E293B'),
+              makeRun(`${item.count.toLocaleString()} ราย (${pct}%)`, 11, true, '1F3864')
+            ], AlignmentType.LEFT, 30);
+          })
+        ];
+
+        const midTable = new Table({
+          width: { size: 100, type: WidthType.PERCENTAGE },
+          borders: noBorders,
+          rows: [
+            new TableRow({
+              children: [
+                new TableCell({
+                  width: { size: 43, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: 'EFF6FF' },
+                  margins: { top: 90, bottom: 90, left: 120, right: 110 },
+                  borders: { top: thinBorder('93C5FD', 6), bottom: thinBorder('93C5FD', 6), left: thinBorder('C9A227', 18), right: thinBorder('93C5FD', 6) },
+                  children: insightParas
+                }),
+                new TableCell({ width: { size: 3, type: WidthType.PERCENTAGE }, borders: noBorders, children: [makePara(makeRun('', 2))] }),
+                new TableCell({
+                  width: { size: 54, type: WidthType.PERCENTAGE },
+                  shading: { type: ShadingType.CLEAR, fill: 'F8FAFC' },
+                  margins: { top: 90, bottom: 90, left: 120, right: 110 },
+                  borders: { top: thinBorder('CBD5E1', 6), bottom: thinBorder('CBD5E1', 6), left: thinBorder('1F3864', 18), right: thinBorder('CBD5E1', 6) },
+                  children: catParas
+                })
+              ]
+            })
+          ]
+        });
+
+        // 6. Daily Trend Chart Image from Canvas
+        const chartTitle = makePara([
+          makeRun('■ ', 11, true, '1F3864'),
+          makeRun(`แนวโน้มจำนวนกรมธรรม์ Active รายวัน (${d.target.monthName} ${d.target.beYear})  `, 13, true, '1F3864'),
+          makeRun(d.peakVal > 0 ? `— สูงสุดวันที่ ${d.peakDay} (${d.peakVal.toLocaleString()} ราย)` : '', 11.5, true, '92400E')
+        ], AlignmentType.LEFT, 40);
+
+        const dailyCanvas = document.getElementById('infoDailyChart');
+        let chartImgPara = makePara(makeRun('', 4));
+        if (dailyCanvas) {
+          const imgBytes = dataUrlToUint8Array(dailyCanvas.toDataURL('image/png'));
+          chartImgPara = new Paragraph({
+            alignment: AlignmentType.CENTER,
+            spacing: { before: 0, after: 40 },
+            children: [
+              new ImageRun({
+                data: imgBytes,
+                transformation: { width: 660, height: 145 }
+              })
+            ]
+          });
+        }
+
+        const normText = d.normalized ? `  |  รวมชื่อซ้ำอัตโนมัติ (${d.rawDistinctIns} → ${d.distinctIns} แห่ง)` : '';
+        const footerPara = makePara(
+          makeRun(`แหล่งข้อมูล: ${d.fileNames.join(', ')}${normText}`, 9.5, false, '64748B'),
+          AlignmentType.RIGHT, 0, 40
+        );
+
+        const doc = new Document({
+          sections: [{
+            properties: {
+              page: {
+                size: { width: convertMillimetersToTwip(210), height: convertMillimetersToTwip(297) },
+                margin: {
+                  top: convertMillimetersToTwip(10),
+                  bottom: convertMillimetersToTwip(9),
+                  left: convertMillimetersToTwip(13),
+                  right: convertMillimetersToTwip(13)
+                }
+              }
+            },
+            children: [
+              bannerTable,
+              spacer(110),
+              kpiTable,
+              spacer(110),
+              durTitle,
+              durBarTable,
+              spacer(50),
+              durCardTable,
+              spacer(110),
+              t5Table,
+              spacer(110),
+              midTable,
+              spacer(110),
+              chartTitle,
+              chartImgPara,
+              footerPara
+            ]
+          }]
+        });
+
+        const blob = await Packer.toBlob(doc);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const mStr = String(d.target.month).padStart(2, '0');
+        a.download = `infographic_insurance_${d.target.year}-${mStr}.docx`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showStatus('ไม่สามารถสร้างไฟล์ Word ได้: ' + err.message, true);
+      } finally {
+        docxBtnText.textContent = 'ส่งออก Info (.docx)';
+        exportDocxBtn.disabled = false;
       }
     }
 
