@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ระบบแปลงไฟล์ทะเบียนประกันสุขภาพคนต่างด้าว → Excel (.xlsx)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&family=Sarabun:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Sarabun', 'Prompt', sans-serif;
+      background: linear-gradient(135deg, #f0f5fb 0%, #f8fafc 50%, #eef2f7 100%);
+      color: #1e293b;
+      min-height: 100vh;
+    }
+    h1, h2, h3, .font-heading {
+      font-family: 'Prompt', sans-serif;
+    }
+    .clay-card {
+      background: #ffffff;
+      border-radius: 22px;
+      box-shadow: 0 10px 28px -6px rgba(31, 56, 100, 0.08), 0 4px 10px -2px rgba(31, 56, 100, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+    }
+    .drop-zone {
+      border: 2px dashed #93c5fd;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      transition: all 0.2s ease;
+    }
+    .drop-zone.dragover {
+      border-color: #2563eb;
+      background: #eff6ff;
+      transform: scale(1.005);
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #1f3864 0%, #2e75b6 100%);
+      box-shadow: 0 6px 16px -4px rgba(31, 56, 100, 0.35);
+      transition: all 0.2s ease;
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px -4px rgba(31, 56, 100, 0.45);
+    }
+  </style>
+</head>
+<body class="p-4 md:p-8">
+  <div class="max-w-6xl mx-auto space-y-6">
+    <!-- Header -->
+    <header class="clay-card p-6 md:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+      <div>
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2">
+          <span>ประมวลผลบนเบราว์เซอร์ 100%</span>
+          <span>•</span>
+          <span>ไม่อัปโหลดข้อมูลออกนอกเครื่อง</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-bold text-[#1f3864]">ระบบสรุปรายงานประกันสุขภาพคนต่างด้าว</h1>
+        <p class="text-slate-500 text-sm md:text-base mt-1">ลากวางไฟล์ทะเบียน (.csv) เพื่อสร้างรายงาน Excel (.xlsx) 3 ชีตพร้อมกราฟและสูตรคำนวณอัตโนมัติ</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <label class="inline-flex items-center gap-2.5 bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl cursor-pointer select-none text-sm">
+          <input id="autoExportToggle" type="checkbox" checked class="w-4 h-4 accent-[#2e75b6] rounded" />
+          <span class="font-medium text-slate-700">ส่งออก .xlsx อัตโนมัติ</span>
+        </label>
+        <button id="sampleBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+          ทดสอบข้อมูลตัวอย่าง
+        </button>
+      </div>
+    </header>
+
+    <!-- Upload Area -->
+    <section class="clay-card p-6">
+      <div id="dropZone" class="drop-zone rounded-2xl p-8 md:p-10 text-center cursor-pointer">
+        <input id="fileInput" type="file" accept=".csv,text/csv" multiple class="hidden" />
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-blue-50 text-[#2e75b6] flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-7 h-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+          </svg>
+        </div>
+        <h2 class="text-lg font-semibold text-[#1f3864]">ลากวางไฟล์ CSV ที่นี่ หรือคลิกเพื่อเลือกไฟล์</h2>
+        <p class="text-sm text-slate-500 mt-1">รองรับการเลือกหลายไฟล์พร้อมกัน • ตรวจจับหัวตารางและช่วงข้อมูลให้อัตโนมัติ</p>
+        <div id="statusMsg" class="mt-4 text-sm font-medium text-slate-600 hidden"></div>
+      </div>
+    </section>
+
+    <!-- Dashboard Preview -->
+    <div id="dashboard" class="hidden space-y-6">
+      <!-- Action Bar -->
+      <div class="clay-card p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <div class="text-xs font-semibold uppercase tracking-wider text-slate-400">ช่วงข้อมูลที่ตรวจพบ</div>
+          <div id="periodLabel" class="text-base font-bold text-[#2e75b6] mt-0.5">-</div>
+          <div id="fileNamesLabel" class="text-xs text-slate-500 mt-0.5">-</div>
+        </div>
+        <button id="exportBtn" type="button" class="btn-primary text-white font-heading font-semibold px-6 py-3 rounded-xl inline-flex items-center justify-center gap-2">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>ดาวน์โหลดไฟล์ Excel (.xlsx)</span>
+        </button>
+      </div>
+
+      <!-- KPI Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="clay-card p-5 border-t-4 border-t-[#1f3864]">
+          <div class="text-xs font-semibold text-slate-500">กรมธรรม์ Active</div>
+          <div id="kpiActive" class="text-3xl font-bold text-[#1f3864] mt-1">0</div>
+          <div id="kpiActiveSub" class="text-xs text-slate-400 mt-1">-</div>
+        </div>
+        <div class="clay-card p-5 border-t-4 border-t-[#2e75b6]">
+          <div class="text-xs font-semibold text-slate-500">บริษัทประกัน / แหล่งที่มา</div>
+          <div id="kpiIns" class="text-3xl font-bold text-[#1f3864] mt-1">0</div>
+          <div class="text-xs text-slate-400 mt-1">(distinct แหล่งที่มาข้อมูล)</div>
+        </div>
+        <div class="clay-card p-5 border-t-4 border-t-[#548235]">
+          <div class="text-xs font-semibold text-slate-500">จำนวนรายการทั้งหมด</div>
+          <div id="kpiTotal" class="text-3xl font-bold text-[#1f3864] mt-1">0</div>
+          <div id="kpiTotalSub" class="text-xs text-slate-400 mt-1">-</div>
+        </div>
+        <div class="clay-card p-5 border-t-4 border-t-[#c00000]">
+          <div class="text-xs font-semibold text-slate-500">ยกเลิกทำประกัน</div>
+          <div id="kpiCancel" class="text-3xl font-bold text-[#c00000] mt-1">0</div>
+          <div id="kpiCancelSub" class="text-xs text-slate-400 mt-1">-</div>
+        </div>
+      </div>
+
+      <!-- Duration Breakdown -->
+      <div class="clay-card p-6">
+        <h3 class="text-base font-bold text-[#1f3864] mb-4">สัดส่วนกรมธรรม์ตามระยะเวลาคุ้มครอง (เฉพาะ Active) + สถานะยกเลิก</h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div class="rounded-xl overflow-hidden border border-slate-200">
+            <div class="bg-[#2e75b6] text-white text-xs font-semibold py-2 px-3 text-center">ระยะ 6 เดือน (150–210 วัน)</div>
+            <div id="dur6m" class="bg-[#f2f8fc] text-[#1f3864] font-bold text-lg py-3 px-3 text-center">0</div>
+          </div>
+          <div class="rounded-xl overflow-hidden border border-slate-200">
+            <div class="bg-[#548235] text-white text-xs font-semibold py-2 px-3 text-center">ระยะ 1 ปี (330–395 วัน)</div>
+            <div id="dur1y" class="bg-[#f2f8fc] text-[#1f3864] font-bold text-lg py-3 px-3 text-center">0</div>
+          </div>
+          <div class="rounded-xl overflow-hidden border border-slate-200">
+            <div class="bg-slate-500 text-white text-xs font-semibold py-2 px-3 text-center">อื่นๆ</div>
+            <div id="durOth" class="bg-[#f2f8fc] text-[#1f3864] font-bold text-lg py-3 px-3 text-center">0</div>
+          </div>
+          <div class="rounded-xl overflow-hidden border border-slate-200">
+            <div class="bg-[#c00000] text-white text-xs font-semibold py-2 px-3 text-center">ยกเลิก</div>
+            <div id="durCan" class="bg-[#f2f8fc] text-[#c00000] font-bold text-lg py-3 px-3 text-center">0</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chart + Top 5 Tables -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="clay-card p-6">
+          <h3 class="text-base font-bold text-[#1f3864] mb-3">Top 10 บริษัทประกัน — Active vs ยกเลิก</h3>
+          <div class="relative h-80">
+            <canvas id="top10Chart"></canvas>
+          </div>
+        </div>
+        <div class="clay-card p-6 space-y-5">
+          <div>
+            <h3 class="text-base font-bold text-[#1f3864] mb-2">TOP 5 บริษัทประกัน / แหล่งที่มา (Active)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="bg-[#2e75b6] text-white">
+                    <th class="py-2 px-3 text-left rounded-tl-lg">บริษัทประกัน / แหล่งที่มา</th>
+                    <th class="py-2 px-3 text-right rounded-tr-lg w-28">กรมธรรม์</th>
+                  </tr>
+                </thead>
+                <tbody id="top5InsBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-[#1f3864] mb-2">จำแนกตามประเภทคนต่างด้าว (Active)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm border-collapse">
+                <thead>
+                  <tr class="bg-[#548235] text-white">
+                    <th class="py-2 px-3 text-left rounded-tl-lg">ประเภทคนต่างด้าว (มติ ครม.)</th>
+                    <th class="py-2 px-3 text-right rounded-tr-lg w-28">จำนวน (ราย)</th>
+                  </tr>
+                </thead>
+                <tbody id="top5CatBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const THAI_MONTHS = [
+      'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+      'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
+    ];
+
+    let processedData = null;
+    let chartInstance = null;
+
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const statusMsg = document.getElementById('statusMsg');
+    const dashboard = document.getElementById('dashboard');
+    const exportBtn = document.getElementById('exportBtn');
+    const sampleBtn = document.getElementById('sampleBtn');
+    const autoExportToggle = document.getElementById('autoExportToggle');
+
+    dropZone.addEventListener('click', () => fileInput.click());
+    dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      if (e.dataTransfer.files.length) handleFiles(Array.from(e.dataTransfer.files));
+    });
+    fileInput.addEventListener('change', (e) => {
+      if (e.target.files.length) handleFiles(Array.from(e.target.files));
+      fileInput.value = '';
+    });
+
+    exportBtn.addEventListener('click', () => {
+      if (processedData) exportToExcel(processedData);
+    });
+
+    sampleBtn.addEventListener('click', () => {
+      const sampleCsv = [
+        'ช่วงข้อมูล: วันที่ 1 พฤษภาคม 2569 - 31 พฤษภาคม 2569',
+        'ประเภทคนต่างด้าว,:,ทุกมาตรา',
+        '',
+        'ลำดับที่,รหัสอ้างอิงคนต่างด้าว,ประเภทคนต่างด้าว,สถานะทำประกันสุขภาพ,วันที่เริ่มต้นการคุ้มครอง,วันที่สิ้นสุดการคุ้มครอง,แหล่งที่มาข้อมูล',
+        '1,RA001,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,ทำประกันสุขภาพ,01/05/2569,30/10/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)',
+        '2,RA002,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,ทำประกันสุขภาพ,01/05/2569,30/10/2569,บริษัท เมืองไทยประกันภัย จำกัด (มหาชน)',
+        '3,RA003,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,ทำประกันสุขภาพ,02/05/2569,01/05/2570,บริษัท วิริยะประกันภัย จำกัด (มหาชน)',
+        '4,RA004,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,ยกเลิกทำประกันสุขภาพ,02/05/2569,31/10/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)',
+        '5,RA005,มาตรา 63/2 ต่ออายุมติ ครม. 14 ก.ค. 69,ทำประกันสุขภาพ,15/05/2569,14/05/2571,โรงพยาบาลนครพิงค์',
+        '6,RA006,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,ทำประกันสุขภาพ,29/04/2569,28/10/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)'
+      ].join('\n');
+      const parsed = parseRawCsvText(sampleCsv);
+      buildAndRender([parsed], ['sample_data.csv']);
+    });
+
+    function showStatus(text, isError = false) {
+      statusMsg.textContent = text;
+      statusMsg.className = `mt-4 text-sm font-medium ${isError ? 'text-red-600' : 'text-[#2e75b6]'}`;
+      statusMsg.classList.remove('hidden');
+    }
+
+    async function readFileSmart(file) {
+      const buf = await file.arrayBuffer();
+      const utf8 = new TextDecoder('utf-8', { fatal: false }).decode(buf);
+      if (utf8.includes('รหัสอ้างอิง') || utf8.includes('แหล่งที่มาข้อมูล') || utf8.includes('ลำดับที่')) {
+        return utf8;
+      }
+      try {
+        return new TextDecoder('windows-874').decode(buf);
+      } catch {
+        return utf8;
+      }
+    }
+
+    function parseRawCsvText(text) {
+      const cleaned = text.replace(/^\uFEFF/, '');
+      const parsed = Papa.parse(cleaned, { skipEmptyLines: false });
+      const rows = parsed.data || [];
+
+      let periodText = '';
+      let headerIdx = -1;
+
+      for (let i = 0; i < Math.min(rows.length, 25); i++) {
+        const firstCell = String(rows[i]?.[0] || '').trim();
+        if (!periodText && firstCell.includes('ช่วงข้อมูล')) {
+          periodText = firstCell.replace(/^ช่วงข้อมูล\s*:\s*/, '').trim();
+        }
+        const rowJoined = (rows[i] || []).join('|');
+        if (rowJoined.includes('แหล่งที่มาข้อมูล') && rowJoined.includes('สถานะทำประกันสุขภาพ')) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      if (headerIdx === -1) {
+        throw new Error('ไม่พบแถวหัวตารางมาตรฐาน (ต้องมีคอลัมน์ แหล่งที่มาข้อมูล และ สถานะทำประกันสุขภาพ)');
+      }
+
+      const headers = rows[headerIdx].map(h => String(h || '').trim());
+      const records = [];
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r || r.every(c => !String(c || '').trim())) continue;
+        const obj = {};
+        for (let c = 0; c < headers.length; c++) {
+          if (headers[c]) obj[headers[c]] = String(r[c] ?? '').trim();
+        }
+        records.push(obj);
+      }
+      return { periodText, records };
+    }
+
+    async function handleFiles(files) {
+      try {
+        showStatus(`กำลังอ่านไฟล์ ${files.length} ไฟล์...`);
+        const results = [];
+        for (const f of files) {
+          const text = await readFileSmart(f);
+          results.push(parseRawCsvText(text));
+        }
+        buildAndRender(results, files.map(f => f.name));
+      } catch (err) {
+        showStatus('เกิดข้อผิดพลาด: ' + err.message, true);
+      }
+    }
+
+    function parseBeDate(str) {
+      if (!str) return null;
+      const parts = str.trim().split('/');
+      if (parts.length !== 3) return null;
+      let d = parseInt(parts[0], 10);
+      let m = parseInt(parts[1], 10);
+      let y = parseInt(parts[2], 10);
+      if (isNaN(d) || isNaN(m) || isNaN(y)) return null;
+      if (y > 2400) y -= 543;
+      if (y < 1900 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+      const dt = new Date(Date.UTC(y, m - 1, d));
+      if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
+      return dt;
+    }
+
+    function classifyDur(days) {
+      if (days === null || isNaN(days)) return 'อื่นๆ';
+      if (days >= 150 && days <= 210) return '6 เดือน';
+      if (days >= 330 && days <= 395) return '1 ปี';
+      return 'อื่นๆ';
+    }
+
+    function detectTargetMonth(periodText, records) {
+      if (periodText) {
+        for (let i = 0; i < THAI_MONTHS.length; i++) {
+          if (periodText.includes(THAI_MONTHS[i])) {
+            const yrMatch = periodText.match(/25\d{2}/);
+            const beYear = yrMatch ? parseInt(yrMatch[0], 10) : (new Date().getFullYear() + 543);
+            return { year: beYear - 543, month: i + 1, beYear, monthName: THAI_MONTHS[i] };
+          }
+        }
+      }
+      const counts = {};
+      for (const rec of records) {
+        if (rec._startDt) {
+          const k = `${rec._startDt.getUTCFullYear()}-${rec._startDt.getUTCMonth() + 1}`;
+          counts[k] = (counts[k] || 0) + 1;
+        }
+      }
+      const topKey = Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0];
+      if (topKey) {
+        const [y, m] = topKey.split('-').map(Number);
+        return { year: y, month: m, beYear: y + 543, monthName: THAI_MONTHS[m - 1] };
+      }
+      const now = new Date();
+      return { year: now.getFullYear(), month: now.getMonth() + 1, beYear: now.getFullYear() + 543, monthName: THAI_MONTHS[now.getMonth()] };
+    }
+
+    function buildAndRender(parsedList, fileNames) {
+      const allRecords = parsedList.flatMap(p => p.records);
+      const periodText = parsedList.find(p => p.periodText)?.periodText || 'ทั้งหมดในไฟล์';
+
+      if (!allRecords.length) {
+        showStatus('ไม่พบรายการข้อมูลในไฟล์ CSV', true);
+        return;
+      }
+
+      for (const r of allRecords) {
+        const sDt = parseBeDate(r['วันที่เริ่มต้นการคุ้มครอง']);
+        const eDt = parseBeDate(r['วันที่สิ้นสุดการคุ้มครอง']);
+        r._startDt = sDt;
+        r._days = (sDt && eDt) ? Math.round((eDt - sDt) / 86400000) : null;
+        r._dur = classifyDur(r._days);
+        const st = r['สถานะทำประกันสุขภาพ'] || '';
+        r._isCancel = st.includes('ยกเลิก');
+        r._isActive = !r._isCancel && st.includes('ทำประกัน');
+        r._ins = r['แหล่งที่มาข้อมูล'] || '(ไม่ระบุ)';
+        r._cat = r['ประเภทคนต่างด้าว'] || '(ไม่ระบุ)';
+      }
+
+      const target = detectTargetMonth(periodText, allRecords);
+      const daysInMonth = new Date(Date.UTC(target.year, target.month, 0)).getUTCDate();
+      const otherLabel = `นอกเดือน ${target.monthName} ${target.beYear}`;
+      const dateOrder = [];
+      for (let d = 1; d <= daysInMonth; d++) {
+        dateOrder.push(`${String(d).padStart(2, '0')}/${String(target.month).padStart(2, '0')}/${target.beYear}`);
+      }
+      dateOrder.push(otherLabel);
+
+      let activeCount = 0, cancelCount = 0, dur6m = 0, dur1y = 0, durOth = 0;
+      const alienSet = new Set();
+      const insMap = new Map();
+      const catMap = new Map();
+      const dailyMap = new Map();
+
+      for (const dLbl of dateOrder) {
+        dailyMap.set(dLbl, { m6: 0, y1: 0, oth: 0, cancel: 0, byComp: new Map() });
+      }
+
+      for (const r of allRecords) {
+        if (r['รหัสอ้างอิงคนต่างด้าว']) alienSet.add(r['รหัสอ้างอิงคนต่างด้าว']);
+
+        if (!insMap.has(r._ins)) {
+          insMap.set(r._ins, { ins: r._ins, m6: 0, y1: 0, oth: 0, active: 0, cancel: 0 });
+        }
+        const im = insMap.get(r._ins);
+
+        let dLbl = otherLabel;
+        if (r._startDt && r._startDt.getUTCFullYear() === target.year && (r._startDt.getUTCMonth() + 1) === target.month) {
+          dLbl = `${String(r._startDt.getUTCDate()).padStart(2, '0')}/${String(target.month).padStart(2, '0')}/${target.beYear}`;
+        }
+        const dm = dailyMap.get(dLbl);
+
+        if (r._isActive) {
+          activeCount++;
+          im.active++;
+          catMap.set(r._cat, (catMap.get(r._cat) || 0) + 1);
+
+          if (r._dur === '6 เดือน') { dur6m++; im.m6++; dm.m6++; }
+          else if (r._dur === '1 ปี') { dur1y++; im.y1++; dm.y1++; }
+          else { durOth++; im.oth++; dm.oth++; }
+
+          if (r._dur === '6 เดือน' || r._dur === '1 ปี') {
+            if (!dm.byComp.has(r._ins)) dm.byComp.set(r._ins, { m6: 0, y1: 0 });
+            const bc = dm.byComp.get(r._ins);
+            if (r._dur === '6 เดือน') bc.m6++;
+            else bc.y1++;
+          }
+        } else if (r._isCancel) {
+          cancelCount++;
+          im.cancel++;
+          dm.cancel++;
+        }
+      }
+
+      const insAgg = Array.from(insMap.values()).sort((a, b) => (b.active - a.active) || (b.cancel - a.cancel) || a.ins.localeCompare(b.ins, 'th'));
+      const catAgg = Array.from(catMap.entries()).map(([cat, count]) => ({ cat, count })).sort((a, b) => b.count - a.count);
+
+      processedData = {
+        fileNames,
+        periodText,
+        target,
+        daysInMonth,
+        dateOrder,
+        otherLabel,
+        totalRecords: allRecords.length,
+        activeCount,
+        cancelCount,
+        distinctIns: insAgg.length,
+        distinctAlien: alienSet.size,
+        dur6m,
+        dur1y,
+        durOth,
+        insAgg,
+        catAgg,
+        dailyMap
+      };
+
+      renderDashboard(processedData);
+      showStatus(`ประมวลผลสำเร็จ: ${allRecords.length.toLocaleString()} รายการ (${insAgg.length} แหล่งที่มาข้อมูล)`);
+
+      if (autoExportToggle.checked) {
+        setTimeout(() => exportToExcel(processedData), 350);
+      }
+    }
+
+    function renderDashboard(d) {
+      dashboard.classList.remove('hidden');
+      document.getElementById('periodLabel').textContent = d.periodText;
+      document.getElementById('fileNamesLabel').textContent = `ไฟล์: ${d.fileNames.join(', ')}`;
+
+      const pctCancel = d.totalRecords ? (d.cancelCount / d.totalRecords * 100).toFixed(1) : '0.0';
+      const pct6m = d.activeCount ? (d.dur6m / d.activeCount * 100).toFixed(1) : '0.0';
+      const pct1y = d.activeCount ? (d.dur1y / d.activeCount * 100).toFixed(1) : '0.0';
+      const pctOth = d.activeCount ? (d.durOth / d.activeCount * 100).toFixed(1) : '0.0';
+
+      document.getElementById('kpiActive').textContent = d.activeCount.toLocaleString();
+      document.getElementById('kpiActiveSub').textContent = `(ยกเลิก ${d.cancelCount.toLocaleString()} • ${pctCancel}%)`;
+      document.getElementById('kpiIns').textContent = d.distinctIns.toLocaleString();
+      document.getElementById('kpiTotal').textContent = d.totalRecords.toLocaleString();
+      document.getElementById('kpiTotalSub').textContent = `(คนต่างด้าวไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน)`;
+      document.getElementById('kpiCancel').textContent = d.cancelCount.toLocaleString();
+      document.getElementById('kpiCancelSub').textContent = `(${pctCancel}% ของทั้งหมด)`;
+
+      document.getElementById('dur6m').textContent = `${d.dur6m.toLocaleString()} (${pct6m}%)`;
+      document.getElementById('dur1y').textContent = `${d.dur1y.toLocaleString()} (${pct1y}%)`;
+      document.getElementById('durOth').textContent = `${d.durOth.toLocaleString()} (${pctOth}%)`;
+      document.getElementById('durCan').textContent = `${d.cancelCount.toLocaleString()} (${pctCancel}%)`;
+
+      const top5InsBody = document.getElementById('top5InsBody');
+      top5InsBody.innerHTML = d.insAgg.slice(0, 5).map((item, i) => `
+        <tr class="${i % 2 === 1 ? 'bg-[#f2f8fc]' : 'bg-white'}">
+          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.ins)}</td>
+          <td class="py-2 px-3 text-right font-bold text-[#1f3864]">${item.active.toLocaleString()}</td>
+        </tr>
+      `).join('');
+
+      const top5CatBody = document.getElementById('top5CatBody');
+      top5CatBody.innerHTML = d.catAgg.slice(0, 5).map((item, i) => `
+        <tr class="${i % 2 === 1 ? 'bg-[#f2f8fc]' : 'bg-white'}">
+          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.cat)}</td>
+          <td class="py-2 px-3 text-right font-bold text-[#1f3864]">${item.count.toLocaleString()}</td>
+        </tr>
+      `).join('');
+
+      // Render Chart.js Top 10
+      const top10 = d.insAgg.slice(0, 10);
+      const ctx = document.getElementById('top10Chart').getContext('2d');
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: top10.map(x => x.ins.length > 28 ? x.ins.slice(0, 28) + '…' : x.ins),
+          datasets: [
+            { label: 'รวม Active', data: top10.map(x => x.active), backgroundColor: '#2e75b6', borderRadius: 4 },
+            { label: 'ยกเลิก', data: top10.map(x => x.cancel), backgroundColor: '#c00000', borderRadius: 4 }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          animation: false,
+          plugins: {
+            legend: { position: 'top', labels: { font: { family: 'Sarabun', size: 12 } } }
+          },
+          scales: {
+            x: { beginAtZero: true, grid: { color: '#e2e8f0' } },
+            y: { grid: { display: false }, ticks: { font: { family: 'Sarabun', size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function colLetter(n) {
+      let s = '';
+      while (n > 0) {
+        let m = (n - 1) % 26;
+        s = String.fromCharCode(65 + m) + s;
+        n = Math.floor((n - 1) / 26);
+      }
+      return s;
+    }
+
+    async function exportToExcel(d) {
+      const wb = new ExcelJS.Workbook();
+      wb.creator = 'Alien Insurance Reporter';
+      wb.created = new Date();
+
+      const FONT_MAIN = 'TH Sarabun New';
+      const FONT_DAILY = 'Arial';
+      const thinBorder = {
+        top: { style: 'thin', color: { argb: 'FFD9D9D9' } },
+        left: { style: 'thin', color: { argb: 'FFD9D9D9' } },
+        bottom: { style: 'thin', color: { argb: 'FFD9D9D9' } },
+        right: { style: 'thin', color: { argb: 'FFD9D9D9' } }
+      };
+
+      const pctCancel = d.totalRecords ? (d.cancelCount / d.totalRecords * 100).toFixed(1) : '0.0';
+      const pct6m = d.activeCount ? (d.dur6m / d.activeCount * 100).toFixed(1) : '0.0';
+      const pct1y = d.activeCount ? (d.dur1y / d.activeCount * 100).toFixed(1) : '0.0';
+      const pctOth = d.activeCount ? (d.durOth / d.activeCount * 100).toFixed(1) : '0.0';
+
+      // ================= SHEET 1: สรุปผู้บริหาร =================
+      const ws1 = wb.addWorksheet('สรุปผู้บริหาร', { views: [{ showGridLines: false }] });
+      [2.5, 22, 22, 22, 16, 24, 22, 18, 16, 2.5].forEach((w, i) => ws1.getColumn(i + 1).width = w);
+
+      ws1.getRow(1).height = 6;
+      for (let c = 1; c <= 10; c++) ws1.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
+
+      ws1.mergeCells('B2:I2');
+      ws1.getRow(2).height = 38;
+      ws1.getCell('B2').value = 'รายงานสรุปผู้บริหาร';
+      ws1.getCell('B2').font = { name: FONT_MAIN, size: 28, bold: true, color: { argb: 'FF1F3864' } };
+      ws1.getCell('B2').alignment = { vertical: 'middle' };
+
+      ws1.mergeCells('B3:I3');
+      ws1.getRow(3).height = 22;
+      ws1.getCell('B3').value = 'ข้อมูลการทำประกันสุขภาพคนต่างด้าว — ภาพรวมทั้งหมด';
+      ws1.getCell('B3').font = { name: FONT_MAIN, size: 14, color: { argb: 'FF808080' } };
+
+      ws1.mergeCells('B4:E4');
+      ws1.getRow(4).height = 20;
+      ws1.getCell('B4').value = `📅 ช่วงข้อมูล:  ${d.periodText}`;
+      ws1.getCell('B4').font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FF2E75B6' } };
+
+      ws1.mergeCells('F4:I4');
+      ws1.getCell('F4').value = `สร้างเมื่อ ${new Date().toLocaleDateString('th-TH', { day: '2-digit', month: 'short', year: 'numeric' })}`;
+      ws1.getCell('F4').font = { name: FONT_MAIN, size: 11, color: { argb: 'FF808080' } };
+      ws1.getCell('F4').alignment = { horizontal: 'right', vertical: 'middle' };
+
+      ws1.getRow(5).height = 4;
+      for (let c = 2; c <= 9; c++) ws1.getCell(5, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDEEBF7' } };
+
+      ws1.mergeCells('B6:I6');
+      ws1.getRow(6).height = 28;
+      ws1.getCell('B6').value = 'ตัวชี้วัดหลัก  •  KEY METRICS';
+      ws1.getCell('B6').font = { name: FONT_MAIN, size: 14, bold: true, color: { argb: 'FF1F3864' } };
+      ws1.getCell('B6').alignment = { vertical: 'middle' };
+
+      ws1.getRow(7).height = 5;
+      ws1.getRow(8).height = 20;
+      ws1.getRow(9).height = 38;
+      ws1.getRow(10).height = 20;
+
+      const cards = [
+        ['B', 'C', 'FF1F3864', 'กรมธรรม์ Active', d.activeCount, `(ยกเลิก ${d.cancelCount.toLocaleString()} • ${pctCancel}%)`, 'FF1F3864'],
+        ['D', 'E', 'FF2E75B6', 'บริษัทประกัน / แหล่งที่มา', d.distinctIns, '(distinct แหล่งที่มาข้อมูล)', 'FF1F3864'],
+        ['F', 'G', 'FF548235', 'จำนวนรายการทั้งหมด', d.totalRecords, `(คนต่างด้าวไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน)`, 'FF1F3864'],
+        ['H', 'I', 'FFC9A227', 'ยกเลิกทำประกัน', d.cancelCount, `(${pctCancel}% ของทั้งหมด)`, 'FFC00000']
+      ];
+
+      cards.forEach(([c1, c2, barColor, lbl, val, sub, valColor]) => {
+        ws1.mergeCells(`${c1}7:${c2}7`);
+        ws1.mergeCells(`${c1}8:${c2}8`);
+        ws1.mergeCells(`${c1}9:${c2}9`);
+        ws1.mergeCells(`${c1}10:${c2}10`);
+        ws1.getCell(`${c1}7`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: barColor } };
+
+        const cellLbl = ws1.getCell(`${c1}8`);
+        cellLbl.value = lbl;
+        cellLbl.font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FF808080' } };
+        cellLbl.alignment = { horizontal: 'center', vertical: 'bottom' };
+
+        const cellVal = ws1.getCell(`${c1}9`);
+        cellVal.value = val;
+        cellVal.numFmt = '#,##0';
+        cellVal.font = { name: FONT_MAIN, size: 26, bold: true, color: { argb: valColor } };
+        cellVal.alignment = { horizontal: 'center', vertical: 'middle' };
+
+        const cellSub = ws1.getCell(`${c1}10`);
+        cellSub.value = sub;
+        cellSub.font = { name: FONT_MAIN, size: 10, color: { argb: 'FF808080' } };
+        cellSub.alignment = { horizontal: 'center', vertical: 'top' };
+      });
+
+      ws1.mergeCells('B12:I12');
+      ws1.getRow(12).height = 26;
+      ws1.getCell('B12').value = 'สัดส่วนกรมธรรม์ตามระยะเวลาคุ้มครอง (เฉพาะ Active) + สถานะยกเลิก';
+      ws1.getCell('B12').font = { name: FONT_MAIN, size: 13, bold: true, color: { argb: 'FF1F3864' } };
+
+      ws1.getRow(13).height = 22;
+      ws1.getRow(14).height = 28;
+      const durs = [
+        ['B', 'C', 'FF2E75B6', 'ระยะ 6 เดือน (150–210 วัน)', `${d.dur6m.toLocaleString()}  (${pct6m}%)`, 'FF1F3864'],
+        ['D', 'E', 'FF548235', 'ระยะ 1 ปี (330–395 วัน)', `${d.dur1y.toLocaleString()}  (${pct1y}%)`, 'FF1F3864'],
+        ['F', 'G', 'FF808080', 'อื่นๆ', `${d.durOth.toLocaleString()}  (${pctOth}%)`, 'FF1F3864'],
+        ['H', 'I', 'FFC00000', 'ยกเลิก', `${d.cancelCount.toLocaleString()}  (${pctCancel}%)`, 'FFC00000']
+      ];
+      durs.forEach(([c1, c2, hCol, hTxt, vTxt, vCol]) => {
+        ws1.mergeCells(`${c1}13:${c2}13`);
+        ws1.mergeCells(`${c1}14:${c2}14`);
+        const ch = ws1.getCell(`${c1}13`);
+        ch.value = hTxt;
+        ch.font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        ch.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: hCol } };
+        ch.alignment = { horizontal: 'center', vertical: 'middle' };
+
+        const cv = ws1.getCell(`${c1}14`);
+        cv.value = vTxt;
+        cv.font = { name: FONT_MAIN, size: 16, bold: true, color: { argb: vCol } };
+        cv.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF2F8FC' } };
+        cv.alignment = { horizontal: 'center', vertical: 'middle' };
+      });
+
+      ws1.getRow(16).height = 26;
+      ws1.mergeCells('B16:E16');
+      ws1.getCell('B16').value = 'TOP 5  บริษัทประกัน / แหล่งที่มา (Active)';
+      ws1.getCell('B16').font = { name: FONT_MAIN, size: 13, bold: true, color: { argb: 'FF1F3864' } };
+
+      ws1.mergeCells('F16:I16');
+      ws1.getCell('F16').value = 'จำแนกตามประเภทคนต่างด้าว (Active)';
+      ws1.getCell('F16').font = { name: FONT_MAIN, size: 13, bold: true, color: { argb: 'FF1F3864' } };
+
+      ws1.getRow(17).height = 22;
+      ws1.mergeCells('B17:D17');
+      ws1.getCell('B17').value = 'บริษัทประกัน / แหล่งที่มา';
+      ws1.getCell('E17').value = 'กรมธรรม์';
+      ws1.mergeCells('F17:H17');
+      ws1.getCell('F17').value = 'ประเภทคนต่างด้าว (มติ ครม.)';
+      ws1.getCell('I17').value = 'จำนวน (ราย)';
+
+      for (let c = 2; c <= 5; c++) {
+        const cell = ws1.getCell(17, c);
+        cell.font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+        cell.alignment = { horizontal: c === 5 ? 'center' : 'left', vertical: 'middle' };
+        cell.border = thinBorder;
+      }
+      for (let c = 6; c <= 9; c++) {
+        const cell = ws1.getCell(17, c);
+        cell.font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF548235' } };
+        cell.alignment = { horizontal: c === 9 ? 'center' : 'left', vertical: 'middle' };
+        cell.border = thinBorder;
+      }
+
+      for (let i = 0; i < 5; i++) {
+        const r = 18 + i;
+        ws1.getRow(r).height = 24;
+        const bg = i % 2 === 0 ? 'FFFFFFFF' : 'FFF2F8FC';
+        ws1.mergeCells(`B${r}:D${r}`);
+        ws1.mergeCells(`F${r}:H${r}`);
+
+        if (d.insAgg[i]) {
+          ws1.getCell(`B${r}`).value = `  ${i + 1}.  ${d.insAgg[i].ins}`;
+          ws1.getCell(`E${r}`).value = d.insAgg[i].active;
+          ws1.getCell(`E${r}`).numFmt = '#,##0';
+        }
+        if (d.catAgg[i]) {
+          ws1.getCell(`F${r}`).value = `  ${i + 1}.  ${d.catAgg[i].cat}`;
+          ws1.getCell(`I${r}`).value = d.catAgg[i].count;
+          ws1.getCell(`I${r}`).numFmt = '#,##0';
+        }
+        for (let c = 2; c <= 9; c++) {
+          const cell = ws1.getCell(r, c);
+          cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+          cell.border = thinBorder;
+          if (c === 5 || c === 9) {
+            cell.font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FF1F3864' } };
+            cell.alignment = { horizontal: 'right', vertical: 'middle' };
+          } else {
+            cell.font = { name: FONT_MAIN, size: 11, bold: i === 0, color: { argb: 'FF404040' } };
+            cell.alignment = { horizontal: 'left', vertical: 'middle' };
+          }
+        }
+      }
+
+      // ================= SHEET 2: ประกันรายวัน =================
+      const ws2 = wb.addWorksheet('ประกันรายวัน', { views: [{ state: 'frozen', xSplit: 1, ySplit: 5 }] });
+      const companies = d.insAgg.map(x => x.ins);
+      const numFixed = 6;
+      const totalCols = numFixed + companies.length * 2;
+      const lastCol = colLetter(totalCols);
+
+      ws2.mergeCells(`A1:${lastCol}1`);
+      ws2.getRow(1).height = 24;
+      ws2.getCell('A1').value = 'ข้อมูลการทำประกันสุขภาพคนต่างด้าว — รายวัน (จำแนกตามวันที่เริ่มต้นการคุ้มครองและแหล่งที่มาข้อมูล)';
+      ws2.getCell('A1').font = { name: FONT_DAILY, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws2.getCell('A1').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F4E79' } };
+      ws2.getCell('A1').alignment = { vertical: 'middle' };
+
+      ws2.mergeCells(`A2:${lastCol}2`);
+      ws2.getRow(2).height = 22;
+      ws2.getCell('A2').value = `ประจำเดือน ${d.target.monthName} ${d.target.beYear}  (วันที่ 1 – ${d.daysInMonth} ${d.target.monthName} ${d.target.beYear} และรายการนอกเดือน)`;
+      ws2.getCell('A2').font = { name: FONT_DAILY, size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws2.getCell('A2').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+      ws2.getCell('A2').alignment = { vertical: 'middle' };
+
+      ws2.getRow(4).height = 34;
+      ws2.getRow(5).height = 22;
+
+      ws2.mergeCells('A4:A5');
+      ws2.getCell('A4').value = 'วันที่เริ่มคุ้มครอง';
+      ws2.getCell('A4').font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws2.getCell('A4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+      ws2.getCell('A4').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+      ws2.mergeCells('B4:B5');
+      ws2.getCell('B4').value = 'รวม Active';
+      ws2.getCell('B4').font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FF1F3864' } };
+      ws2.getCell('B4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+      ws2.getCell('B4').alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+      ws2.mergeCells('C4:E4');
+      ws2.getCell('C4').value = 'รวมแยกตามระยะเวลา (Active)';
+      ws2.getCell('C4').font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FF1F3864' } };
+      ws2.getCell('C4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+      ws2.getCell('C4').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      [[3, 'รวม (6 เดือน)'], [4, 'รวม (1 ปี)'], [5, 'รวม (อื่นๆ)']].forEach(([ci, txt]) => {
+        const cell = ws2.getCell(5, ci);
+        cell.value = txt;
+        cell.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FF1F3864' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+        cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      });
+
+      ws2.mergeCells('F4:F5');
+      ws2.getCell('F4').value = 'ยกเลิก';
+      ws2.getCell('F4').font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws2.getCell('F4').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFC00000' } };
+      ws2.getCell('F4').alignment = { horizontal: 'center', vertical: 'middle' };
+
+      companies.forEach((comp, i) => {
+        const cStart = numFixed + 1 + i * 2;
+        ws2.mergeCells(4, cStart, 4, cStart + 1);
+        const ch = ws2.getCell(4, cStart);
+        ch.value = comp;
+        ch.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FFFFFFFF' } };
+        ch.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: i < 3 ? 'FF2E75B6' : 'FF1F4E79' } };
+        ch.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+        ['6 เดือน', '1 ปี'].forEach((sub, j) => {
+          const sc = ws2.getCell(5, cStart + j);
+          sc.value = sub;
+          sc.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FF1F3864' } };
+          sc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD6E4F0' } };
+          sc.alignment = { horizontal: 'center', vertical: 'middle' };
+        });
+      });
+
+      for (let r = 4; r <= 5; r++) {
+        for (let c = 1; c <= totalCols; c++) ws2.getCell(r, c).border = thinBorder;
+      }
+
+      const startRow = 6;
+      d.dateOrder.forEach((dLbl, idx) => {
+        const r = startRow + idx;
+        ws2.getRow(r).height = 19;
+        const isOther = dLbl === d.otherLabel;
+        const bg = isOther ? 'FFDEEBF7' : (idx % 2 === 0 ? 'FFFFFFFF' : 'FFEBF3FB');
+        const dm = d.dailyMap.get(dLbl);
+
+        const cDate = ws2.getCell(r, 1);
+        cDate.value = dLbl;
+        cDate.font = { name: FONT_DAILY, size: 9, bold: isOther, color: { argb: isOther ? 'FF1F3864' : 'FF404040' } };
+        cDate.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cDate.alignment = { horizontal: 'center', vertical: 'middle' };
+        cDate.border = thinBorder;
+
+        const cB = ws2.getCell(r, 2);
+        cB.value = { formula: `SUM(C${r}:E${r})` };
+        cB.numFmt = '#,##0';
+        cB.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FF1F3864' } };
+        cB.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+        cB.alignment = { horizontal: 'right', vertical: 'middle' };
+        cB.border = thinBorder;
+
+        [[3, dm.m6], [4, dm.y1], [5, dm.oth]].forEach(([ci, val]) => {
+          const cc = ws2.getCell(r, ci);
+          cc.value = val > 0 ? val : null;
+          cc.numFmt = '#,##0';
+          cc.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FF404040' } };
+          cc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF2CC' } };
+          cc.alignment = { horizontal: 'right', vertical: 'middle' };
+          cc.border = thinBorder;
+        });
+
+        const cF = ws2.getCell(r, 6);
+        cF.value = dm.cancel > 0 ? dm.cancel : null;
+        cF.numFmt = '#,##0';
+        cF.font = { name: FONT_DAILY, size: 9, bold: true, color: { argb: 'FFC00000' } };
+        cF.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+        cF.alignment = { horizontal: 'right', vertical: 'middle' };
+        cF.border = thinBorder;
+
+        companies.forEach((comp, i) => {
+          const cStart = numFixed + 1 + i * 2;
+          const bc = dm.byComp.get(comp);
+          [bc?.m6 || 0, bc?.y1 || 0].forEach((v, j) => {
+            const sc = ws2.getCell(r, cStart + j);
+            sc.value = v > 0 ? v : null;
+            sc.numFmt = '#,##0';
+            sc.font = { name: FONT_DAILY, size: 9, color: { argb: 'FF404040' } };
+            sc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+            sc.alignment = { horizontal: 'right', vertical: 'middle' };
+            sc.border = thinBorder;
+          });
+        });
+      });
+
+      const totR = startRow + d.dateOrder.length;
+      ws2.getRow(totR).height = 24;
+      const cTot = ws2.getCell(totR, 1);
+      cTot.value = 'รวมทั้งหมด';
+      cTot.font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+      cTot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+      cTot.alignment = { horizontal: 'center', vertical: 'middle' };
+      cTot.border = thinBorder;
+
+      for (let c = 2; c <= totalCols; c++) {
+        const colL = colLetter(c);
+        const ct = ws2.getCell(totR, c);
+        ct.value = { formula: `SUM(${colL}${startRow}:${colL}${totR - 1})` };
+        ct.numFmt = '#,##0';
+        ct.font = { name: FONT_DAILY, size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+        ct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c === 6 ? 'FFC00000' : 'FF1F4E79' } };
+        ct.alignment = { horizontal: 'right', vertical: 'middle' };
+        ct.border = thinBorder;
+      }
+
+      ws2.getColumn(1).width = 22;
+      ws2.getColumn(2).width = 13;
+      ws2.getColumn(3).width = 13;
+      ws2.getColumn(4).width = 12;
+      ws2.getColumn(5).width = 12;
+      ws2.getColumn(6).width = 11;
+      for (let c = 7; c <= totalCols; c++) ws2.getColumn(c).width = 10;
+
+      // ================= SHEET 3: ประกันสรุปรวม =================
+      const ws3 = wb.addWorksheet('ประกันสรุปรวม', { views: [{ showGridLines: false, state: 'frozen', xSplit: 1, ySplit: 5 }] });
+      [2.5, 6, 42, 14, 14, 14, 16, 14, 3].forEach((w, i) => ws3.getColumn(i + 1).width = w);
+
+      ws3.getRow(1).height = 6;
+      for (let c = 1; c <= 9; c++) ws3.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+
+      ws3.mergeCells('B2:H2');
+      ws3.getRow(2).height = 32;
+      ws3.getCell('B2').value = 'การซื้อประกันสุขภาพ — แยกตามบริษัท / แหล่งที่มาข้อมูล';
+      ws3.getCell('B2').font = { name: FONT_MAIN, size: 22, bold: true, color: { argb: 'FF1F3864' } };
+
+      ws3.mergeCells('B3:H3');
+      ws3.getRow(3).height = 18;
+      ws3.getCell('B3').value = 'Aggregate by แหล่งที่มาข้อมูล — 6 เดือน / 1 ปี / อื่นๆ (Active) และยอด ยกเลิก';
+      ws3.getCell('B3').font = { name: FONT_MAIN, size: 11, color: { argb: 'FF808080' } };
+
+      ws3.getRow(5).height = 28;
+      ['#', 'บริษัทประกัน / แหล่งที่มา', '6 เดือน', '1 ปี', 'อื่นๆ', 'รวม Active', 'ยกเลิก'].forEach((h, i) => {
+        const cell = ws3.getCell(5, 2 + i);
+        cell.value = h;
+        cell.font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: h === 'ยกเลิก' ? 'FFC00000' : 'FF1F3864' } };
+        cell.alignment = { horizontal: i === 1 ? 'left' : 'center', vertical: 'middle' };
+        cell.border = thinBorder;
+      });
+
+      d.insAgg.forEach((item, idx) => {
+        const r = 6 + idx;
+        ws3.getRow(r).height = 22;
+        const bg = idx % 2 === 0 ? 'FFFFFFFF' : 'FFF2F8FC';
+
+        ws3.getCell(r, 2).value = idx + 1;
+        ws3.getCell(r, 2).font = { name: FONT_MAIN, size: 11, bold: true, color: { argb: 'FF808080' } };
+        ws3.getCell(r, 2).alignment = { horizontal: 'center', vertical: 'middle' };
+
+        ws3.getCell(r, 3).value = item.ins;
+        ws3.getCell(r, 3).font = { name: FONT_MAIN, size: 11, bold: idx < 5, color: { argb: 'FF404040' } };
+        ws3.getCell(r, 3).alignment = { horizontal: 'left', vertical: 'middle' };
+
+        const vals = [
+          [4, item.m6 > 0 ? item.m6 : null, false, 'FF404040'],
+          [5, item.y1 > 0 ? item.y1 : null, false, 'FF404040'],
+          [6, item.oth > 0 ? item.oth : null, false, 'FF404040'],
+          [7, { formula: `SUM(D${r}:F${r})` }, true, 'FF1F3864'],
+          [8, item.cancel > 0 ? item.cancel : null, true, 'FFC00000']
+        ];
+        vals.forEach(([ci, v, isBold, col]) => {
+          const sc = ws3.getCell(r, ci);
+          sc.value = v;
+          sc.numFmt = '#,##0';
+          sc.font = { name: FONT_MAIN, size: 11, bold: isBold, color: { argb: col } };
+          sc.alignment = { horizontal: 'right', vertical: 'middle' };
+        });
+
+        for (let c = 2; c <= 8; c++) {
+          ws3.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
+          ws3.getCell(r, c).border = thinBorder;
+        }
+      });
+
+      const totR3 = 6 + d.insAgg.length;
+      ws3.getRow(totR3).height = 26;
+      ws3.mergeCells(`B${totR3}:C${totR3}`);
+      ws3.getCell(`B${totR3}`).value = 'รวมทั้งหมด';
+      ws3.getCell(`B${totR3}`).font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+      ws3.getCell(`B${totR3}`).alignment = { horizontal: 'center', vertical: 'middle' };
+      ws3.getCell(`B${totR3}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
+      ws3.getCell(`C${totR3}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
+      ws3.getCell(`B${totR3}`).border = thinBorder;
+      ws3.getCell(`C${totR3}`).border = thinBorder;
+
+      for (let c = 4; c <= 8; c++) {
+        const colL = colLetter(c);
+        const ct = ws3.getCell(totR3, c);
+        ct.value = { formula: `SUM(${colL}6:${colL}${totR3 - 1})` };
+        ct.numFmt = '#,##0';
+        ct.font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
+        ct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c === 8 ? 'FFC00000' : 'FF1F3864' } };
+        ct.alignment = { horizontal: 'right', vertical: 'middle' };
+        ct.border = thinBorder;
+      }
+
+      // Embed Chart image into Sheet 3
+      const chartCanvas = document.getElementById('top10Chart');
+      if (chartCanvas) {
+        const imgBase64 = chartCanvas.toDataURL('image/png');
+        const imgId = wb.addImage({ base64: imgBase64, extension: 'png' });
+        ws3.addImage(imgId, { tl: { col: 9, row: 4 }, ext: { width: 540, height: 340 } });
+      }
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const mStr = String(d.target.month).padStart(2, '0');
+      a.download = `insurance_report_${d.target.year}-${mStr}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+  </script>
+</body>
+</html>
