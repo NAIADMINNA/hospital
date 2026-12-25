@@ -64,10 +64,9 @@
       color: #ffffff;
       box-shadow: 0 4px 12px -2px rgba(31, 56, 100, 0.3);
     }
-    /* Infographic A4 Sheet Styling */
     .a4-sheet {
-      width: 794px; /* 210mm at 96dpi */
-      min-height: 1122px; /* 297mm at 96dpi */
+      width: 794px;
+      min-height: 1122px;
       background: #ffffff;
       margin: 0 auto;
       box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.16);
@@ -104,17 +103,21 @@
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-semibold mb-2">
           <span>ประมวลผลบนเบราว์เซอร์ 100%</span>
           <span>•</span>
-          <span>รองรับ Excel (.xlsx) &amp; Infographic (.pdf)</span>
+          <span>แยก บ.ประกัน/รพ. + รวมชื่อซ้ำอัตโนมัติ</span>
         </div>
         <h1 class="text-2xl md:text-3xl font-bold text-[#1f3864]">ระบบสรุปรายงานประกันสุขภาพคนต่างด้าว</h1>
         <p class="text-slate-500 text-sm md:text-base mt-1">ลากวางไฟล์ทะเบียน (.csv) เพื่อสร้างรายงาน Excel 3 ชีต และสรุป Infographic พร้อมส่งออก PDF ขนาด A4</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <label class="inline-flex items-center gap-2.5 bg-slate-50 border border-slate-200 px-3.5 py-2 rounded-xl cursor-pointer select-none text-sm">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <label class="inline-flex items-center gap-2 bg-blue-50/70 border border-blue-200 px-3 py-2 rounded-xl cursor-pointer select-none text-sm">
+          <input id="normalizeToggle" type="checkbox" checked class="w-4 h-4 accent-[#1f3864] rounded" />
+          <span class="font-medium text-[#1f3864]">รวมชื่อซ้ำอัตโนมัติ</span>
+        </label>
+        <label class="inline-flex items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer select-none text-sm">
           <input id="autoExportToggle" type="checkbox" class="w-4 h-4 accent-[#2e75b6] rounded" />
           <span class="font-medium text-slate-700">ส่งออก .xlsx อัตโนมัติ</span>
         </label>
-        <button id="sampleBtn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
+        <button id="sampleBtn" type="button" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition">
           ทดสอบข้อมูลตัวอย่าง
         </button>
       </div>
@@ -130,7 +133,7 @@
           </svg>
         </div>
         <h2 class="text-lg font-semibold text-[#1f3864]">ลากวางไฟล์ CSV ที่นี่ หรือคลิกเพื่อเลือกไฟล์</h2>
-        <p class="text-sm text-slate-500 mt-1">รองรับการเลือกหลายไฟล์พร้อมกัน • ตรวจจับหัวตารางและช่วงข้อมูลให้อัตโนมัติ</p>
+        <p class="text-sm text-slate-500 mt-1">รองรับการเลือกหลายไฟล์พร้อมกัน • ตรวจจับหัวตาราง แยกบริษัทประกันภัย/โรงพยาบาล และรวมชื่อที่สะกดต่างกันให้อัตโนมัติ</p>
         <div id="statusMsg" class="mt-4 text-sm font-medium text-slate-600 hidden"></div>
       </div>
     </section>
@@ -145,7 +148,6 @@
           <div id="fileNamesLabel" class="text-xs text-slate-500 mt-0.5">-</div>
         </div>
         <div class="flex flex-wrap items-center gap-2.5">
-          <!-- View Tabs -->
           <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button id="tabDash" type="button" class="tab-btn active px-3.5 py-2 rounded-lg text-sm font-heading font-medium text-slate-600">
               แดชบอร์ดภาพรวม
@@ -181,9 +183,9 @@
             <div id="kpiActiveSub" class="text-xs text-slate-400 mt-1">-</div>
           </div>
           <div class="clay-card p-5 border-t-4 border-t-[#2e75b6]">
-            <div class="text-xs font-semibold text-slate-500">บริษัทประกัน / แหล่งที่มา</div>
+            <div class="text-xs font-semibold text-slate-500">บริษัทประกัน / โรงพยาบาล</div>
             <div id="kpiIns" class="text-3xl font-bold text-[#1f3864] mt-1">0</div>
-            <div class="text-xs text-slate-400 mt-1">(distinct แหล่งที่มาข้อมูล)</div>
+            <div id="kpiInsSub" class="text-xs text-slate-400 mt-1">-</div>
           </div>
           <div class="clay-card p-5 border-t-4 border-t-[#548235]">
             <div class="text-xs font-semibold text-slate-500">จำนวนรายการทั้งหมด</div>
@@ -220,22 +222,22 @@
           </div>
         </div>
 
-        <!-- Chart + Top 5 Tables -->
+        <!-- Chart + Separated Top 5 Tables -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="clay-card p-6">
-            <h3 class="text-base font-bold text-[#1f3864] mb-3">Top 10 บริษัทประกัน — Active vs ยกเลิก</h3>
+            <h3 class="text-base font-bold text-[#1f3864] mb-3">Top 10 แหล่งที่มาประกัน — Active vs ยกเลิก</h3>
             <div class="relative h-80">
               <canvas id="top10Chart"></canvas>
             </div>
           </div>
           <div class="clay-card p-6 space-y-5">
             <div>
-              <h3 class="text-base font-bold text-[#1f3864] mb-2">TOP 5 บริษัทประกัน / แหล่งที่มา (Active)</h3>
+              <h3 class="text-base font-bold text-[#1f3864] mb-2">TOP 5 บริษัทประกันภัย (Active)</h3>
               <div class="overflow-x-auto">
                 <table class="w-full text-sm border-collapse">
                   <thead>
                     <tr class="bg-[#2e75b6] text-white">
-                      <th class="py-2 px-3 text-left rounded-tl-lg">บริษัทประกัน / แหล่งที่มา</th>
+                      <th class="py-2 px-3 text-left rounded-tl-lg">บริษัทประกันภัย</th>
                       <th class="py-2 px-3 text-right rounded-tr-lg w-28">กรมธรรม์</th>
                     </tr>
                   </thead>
@@ -244,16 +246,16 @@
               </div>
             </div>
             <div>
-              <h3 class="text-base font-bold text-[#1f3864] mb-2">จำแนกตามประเภทคนต่างด้าว (Active)</h3>
+              <h3 class="text-base font-bold text-[#1f3864] mb-2">TOP 5 โรงพยาบาล (Active)</h3>
               <div class="overflow-x-auto">
                 <table class="w-full text-sm border-collapse">
                   <thead>
                     <tr class="bg-[#548235] text-white">
-                      <th class="py-2 px-3 text-left rounded-tl-lg">ประเภทคนต่างด้าว (มติ ครม.)</th>
-                      <th class="py-2 px-3 text-right rounded-tr-lg w-28">จำนวน (ราย)</th>
+                      <th class="py-2 px-3 text-left rounded-tl-lg">โรงพยาบาล</th>
+                      <th class="py-2 px-3 text-right rounded-tr-lg w-28">กรมธรรม์</th>
                     </tr>
                   </thead>
-                  <tbody id="top5CatBody" class="divide-y divide-slate-100"></tbody>
+                  <tbody id="top5HospBody" class="divide-y divide-slate-100"></tbody>
                 </table>
               </div>
             </div>
@@ -290,8 +292,8 @@
             </div>
 
             <!-- Body Content -->
-            <div class="p-7 space-y-5 flex-1 flex flex-col justify-between bg-[#fbfdff]">
-              <div class="space-y-5">
+            <div class="p-7 space-y-4 flex-1 flex flex-col justify-between bg-[#fbfdff]">
+              <div class="space-y-4">
                 <!-- 4 Hero KPI Boxes -->
                 <div class="grid grid-cols-4 gap-3">
                   <div class="bg-white rounded-xl p-3.5 border border-slate-200 border-t-4 border-t-[#1f3864] shadow-sm">
@@ -300,9 +302,9 @@
                     <div id="infoKpiActivePct" class="text-[11px] text-emerald-700 font-semibold mt-0.5">-</div>
                   </div>
                   <div class="bg-white rounded-xl p-3.5 border border-slate-200 border-t-4 border-t-[#2e75b6] shadow-sm">
-                    <div class="text-[11px] font-semibold text-slate-500">แหล่งที่มา / บริษัทประกัน</div>
+                    <div class="text-[11px] font-semibold text-slate-500">บริษัทประกัน / รพ.</div>
                     <div id="infoKpiIns" class="text-2xl font-bold text-[#2e75b6] mt-1 font-heading">0</div>
-                    <div class="text-[11px] text-slate-400 mt-0.5">แห่ง (ไม่ซ้ำ)</div>
+                    <div id="infoKpiInsSub" class="text-[10px] text-slate-500 mt-0.5">-</div>
                   </div>
                   <div class="bg-white rounded-xl p-3.5 border border-slate-200 border-t-4 border-t-[#548235] shadow-sm">
                     <div class="text-[11px] font-semibold text-slate-500">รายการทั้งหมด</div>
@@ -322,88 +324,94 @@
                     <h3 class="text-sm font-bold text-[#1f3864]">สัดส่วนระยะเวลาความคุ้มครอง (เฉพาะกรมธรรม์ Active)</h3>
                     <span id="infoActiveBadge" class="text-xs font-semibold text-[#2e75b6] bg-blue-50 px-2.5 py-0.5 rounded-full">รวม 0 รายการ</span>
                   </div>
-                  <!-- Stacked bar -->
-                  <div class="w-full h-5 rounded-full overflow-hidden flex bg-slate-100 mb-3">
+                  <div class="w-full h-4 rounded-full overflow-hidden flex bg-slate-100 mb-2.5">
                     <div id="bar6m" style="width: 0%" class="bg-[#2e75b6] h-full"></div>
                     <div id="bar1y" style="width: 0%" class="bg-[#548235] h-full"></div>
                     <div id="barOth" style="width: 0%" class="bg-slate-400 h-full"></div>
                   </div>
                   <div class="grid grid-cols-3 gap-3 text-center">
-                    <div class="bg-[#f2f8fc] rounded-lg py-2 px-2 border border-blue-100">
+                    <div class="bg-[#f2f8fc] rounded-lg py-1.5 px-2 border border-blue-100">
                       <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-600 font-semibold">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#2e75b6] inline-block"></span>ระยะ 6 เดือน
+                        <span class="w-2 h-2 rounded-full bg-[#2e75b6] inline-block"></span>ระยะ 6 เดือน
                       </div>
-                      <div id="infoDur6m" class="text-base font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
+                      <div id="infoDur6m" class="text-sm font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
                     </div>
-                    <div class="bg-[#f4f9f1] rounded-lg py-2 px-2 border border-green-100">
+                    <div class="bg-[#f4f9f1] rounded-lg py-1.5 px-2 border border-green-100">
                       <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-600 font-semibold">
-                        <span class="w-2.5 h-2.5 rounded-full bg-[#548235] inline-block"></span>ระยะ 1 ปี
+                        <span class="w-2 h-2 rounded-full bg-[#548235] inline-block"></span>ระยะ 1 ปี
                       </div>
-                      <div id="infoDur1y" class="text-base font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
+                      <div id="infoDur1y" class="text-sm font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
                     </div>
-                    <div class="bg-slate-50 rounded-lg py-2 px-2 border border-slate-200">
+                    <div class="bg-slate-50 rounded-lg py-1.5 px-2 border border-slate-200">
                       <div class="flex items-center justify-center gap-1.5 text-[11px] text-slate-600 font-semibold">
-                        <span class="w-2.5 h-2.5 rounded-full bg-slate-400 inline-block"></span>ระยะอื่นๆ
+                        <span class="w-2 h-2 rounded-full bg-slate-400 inline-block"></span>ระยะอื่นๆ
                       </div>
-                      <div id="infoDurOth" class="text-base font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
+                      <div id="infoDurOth" class="text-sm font-bold text-[#1f3864] mt-0.5 font-heading">0 (0%)</div>
                     </div>
                   </div>
                 </div>
 
-                <!-- 2-Column Middle Section: Top 5 Insurers + Key Insights & Categories -->
-                <div class="grid grid-cols-12 gap-4">
-                  <!-- Left 7 cols: Top 5 Insurers Progress Infographic -->
-                  <div class="col-span-7 bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-                    <h3 class="text-sm font-bold text-[#1f3864] mb-3 flex items-center gap-2">
-                      <span class="w-1.5 h-4 bg-[#2e75b6] rounded-full inline-block"></span>
-                      TOP 5 บริษัทประกัน / แหล่งที่มา (Active)
-                    </h3>
-                    <div id="infoTop5InsList" class="space-y-2.5"></div>
-                  </div>
-
-                  <!-- Right 5 cols: Key Highlights + Doc Types -->
-                  <div class="col-span-5 flex flex-col gap-3">
-                    <div class="bg-[#eff6ff] rounded-xl p-4 border border-blue-200 flex-1">
-                      <h3 class="text-sm font-bold text-[#1f3864] mb-2 flex items-center gap-1.5">
-                        <span class="w-1.5 h-4 bg-[#c9a227] rounded-full inline-block"></span>
-                        ประเด็นสำคัญ (Key Insights)
+                <!-- 2-Column Separated TOP 5: Insurance Companies vs Hospitals -->
+                <div class="grid grid-cols-2 gap-4">
+                  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2.5">
+                      <h3 class="text-sm font-bold text-[#1f3864] flex items-center gap-2">
+                        <span class="w-1.5 h-4 bg-[#2e75b6] rounded-full inline-block"></span>
+                        TOP 5 บริษัทประกันภัย
                       </h3>
-                      <ul id="infoInsightsList" class="space-y-1.5 text-xs text-slate-700 leading-relaxed"></ul>
+                      <span id="infoInsTotalBadge" class="text-[10px] font-semibold text-[#2e75b6] bg-blue-50 px-2 py-0.5 rounded-full">0 ราย</span>
                     </div>
+                    <div id="infoTop5InsList" class="space-y-2"></div>
+                  </div>
 
-                    <div class="bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
-                      <h3 class="text-xs font-bold text-[#1f3864] mb-2">ประเภทเอกสารประกันสุขภาพ</h3>
-                      <div id="infoDocTypeList" class="space-y-1.5 text-xs"></div>
+                  <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-2.5">
+                      <h3 class="text-sm font-bold text-[#1f3864] flex items-center gap-2">
+                        <span class="w-1.5 h-4 bg-[#548235] rounded-full inline-block"></span>
+                        TOP 5 โรงพยาบาล
+                      </h3>
+                      <span id="infoHospTotalBadge" class="text-[10px] font-semibold text-[#548235] bg-green-50 px-2 py-0.5 rounded-full">0 ราย</span>
                     </div>
+                    <div id="infoTop5HospList" class="space-y-2"></div>
                   </div>
                 </div>
 
-                <!-- Alien Category Breakdown -->
-                <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-                  <h3 class="text-sm font-bold text-[#1f3864] mb-2.5 flex items-center gap-2">
-                    <span class="w-1.5 h-4 bg-[#548235] rounded-full inline-block"></span>
-                    จำแนกตามประเภทคนต่างด้าว / มติ ครม. (Active)
-                  </h3>
-                  <div id="infoCatList" class="grid grid-cols-2 gap-2.5"></div>
+                <!-- Key Insights + Categories -->
+                <div class="grid grid-cols-12 gap-4">
+                  <div class="col-span-5 bg-[#eff6ff] rounded-xl p-3.5 border border-blue-200">
+                    <h3 class="text-xs font-bold text-[#1f3864] mb-2 flex items-center gap-1.5">
+                      <span class="w-1.5 h-3.5 bg-[#c9a227] rounded-full inline-block"></span>
+                      ประเด็นสำคัญ (Key Insights)
+                    </h3>
+                    <ul id="infoInsightsList" class="space-y-1 text-[11px] text-slate-700 leading-relaxed"></ul>
+                  </div>
+
+                  <div class="col-span-7 bg-white rounded-xl p-3.5 border border-slate-200 shadow-sm">
+                    <h3 class="text-xs font-bold text-[#1f3864] mb-2 flex items-center gap-1.5">
+                      <span class="w-1.5 h-3.5 bg-[#1f3864] rounded-full inline-block"></span>
+                      จำแนกตามประเภทคนต่างด้าว / มติ ครม. (Active)
+                    </h3>
+                    <div id="infoCatList" class="space-y-1.5"></div>
+                  </div>
                 </div>
 
                 <!-- Daily Trend Chart -->
                 <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm">
-                  <div class="flex items-center justify-between mb-2">
+                  <div class="flex items-center justify-between mb-1.5">
                     <h3 class="text-sm font-bold text-[#1f3864] flex items-center gap-2">
                       <span class="w-1.5 h-4 bg-[#1f3864] rounded-full inline-block"></span>
                       แนวโน้มจำนวนกรมธรรม์ Active รายวัน (ตามวันที่เริ่มคุ้มครองในเดือน)
                     </h3>
                     <span id="infoPeakBadge" class="text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-full">-</span>
                   </div>
-                  <div class="h-36 w-full">
+                  <div class="h-32 w-full">
                     <canvas id="infoDailyChart"></canvas>
                   </div>
                 </div>
               </div>
 
               <!-- Clean Footer -->
-              <div class="pt-3 mt-3 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-400">
+              <div class="pt-2.5 mt-2 border-t border-slate-200 flex items-center justify-between text-[10px] text-slate-400">
                 <div id="infoFooterFiles">แหล่งข้อมูล: -</div>
                 <div>สร้างโดยระบบสรุปรายงานประกันสุขภาพคนต่างด้าวอัตโนมัติ</div>
               </div>
@@ -420,6 +428,92 @@
       'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'
     ];
 
+    const HOSP_KEYWORDS = [
+      'โรงพยาบาล', 'รพ.', 'ร.พ.', 'รพร.', 'โรงบาล', 'โรวบาล', 'โรงเพยาบาล', 'hospital', 'คลินิก',
+      'วิภาราม', 'วชิระภูเก็ต', 'ราชพิพัฒน์', 'ราชพิพ้ฒน์', 'จุฬารัตน์', 'บางปะกอก', 'บางประกอก',
+      'บางนา', 'มิตรประชา', 'ศิครินทร์', 'เกษมราษฎร์', 'เปาโล', 'พญาไท', 'สมิติเวช',
+      'วิชัยเวช', 'สินแพทย์', 'นวมินทร์', 'เมดพลัส', 'สุขสวัสดิ์', 'อินทรารัตน์'
+    ];
+    const INS_KEYWORDS = [
+      'ประกันภัย', 'ประกันชีวิต', 'บริษัท', 'บมจ', 'บ.', 'ทิพย', 'เมืองไทย', 'เมือวไทย', 'เมือง ไทย',
+      'วิริยะ', 'วิระยะ', 'กรุงเทพประกัน', 'อาคเนย์', 'สินมั่นคง', 'ไทยวิวัฒน์', 'ซมโปะ',
+      'เอ็ม เอส ไอ จี', 'คุ้มภัย', 'นวกิจ', 'แอกซ่า', 'อลิอันซ์', 'เอไอเอ', 'บริาัท'
+    ];
+
+    const STANDALONE_HOSPITALS = {
+      'วิภาราม': 'โรงพยาบาลวิภาราม',
+      'วชิระภูเก็ต': 'โรงพยาบาลวชิระภูเก็ต',
+      'ราชพิพัฒน์': 'โรงพยาบาลราชพิพัฒน์',
+      'ราชพิพ้ฒน์': 'โรงพยาบาลราชพิพัฒน์'
+    };
+
+    const HOSPITAL_TYPOS = {
+      'โรงพยาบาลแม่โสต': 'โรงพยาบาลแม่สอด',
+      'โรงพยาบาลแม่ใสอด': 'โรงพยาบาลแม่สอด',
+      'โรงพยาบาลสมุสาคร': 'โรงพยาบาลสมุทรสาคร',
+      'โรงพยาบาลวังดป่ง': 'โรงพยาบาลวังโป่ง',
+      'โรงพยาบาลวังโปร่ง': 'โรงพยาบาลวังโป่ง',
+      'โรงพยาบาลบางประกอก 8': 'โรงพยาบาลบางปะกอก 8',
+      'โรงพยาบาลบางประกอก8': 'โรงพยาบาลบางปะกอก 8',
+      'โรงพยาบาลบางปะกอก8': 'โรงพยาบาลบางปะกอก 8',
+      'โรงพยาบาลราชพิพ้ฒน์': 'โรงพยาบาลราชพิพัฒน์'
+    };
+
+    function normalizeSourceName(rawName) {
+      let s = String(rawName || '').trim().replace(/\s+/g, ' ');
+      if (!s) return '(ไม่ระบุ)';
+
+      // 1. Major Insurance Companies (merge typos & short names)
+      if (s.includes('ทิพย')) return 'บริษัท ทิพยประกันภัย จำกัด (มหาชน)';
+      if (s.includes('เมืองไทยประกันชีวิต')) return 'บริษัท เมืองไทยประกันชีวิต จำกัด (มหาชน)';
+      if (s.includes('เมืองไทย') || s.includes('เมือวไทย') || s.includes('เมือง ไทย')) {
+        return 'บริษัท เมืองไทยประกันภัย จำกัด (มหาชน)';
+      }
+      if (s.includes('วิริยะ') || s.includes('วิระยะ')) return 'บริษัท วิริยะประกันภัย จำกัด (มหาชน)';
+
+      // 2. Social Security
+      if (s === 'ประกันสังคม' || s === 'สำนักงานประกันสังคม' || s === 'สำนักงานประกัน') {
+        return 'สำนักงานประกันสังคม';
+      }
+
+      // 3. Strip trailing noise ("ลำดับ 87", "(11878)", "โรงพยาบาลทั่วไปขนาดใหญ่")
+      s = s.replace(/\s*ลำดับ\s*\d+\s*$/u, '');
+      s = s.replace(/\s*\(\d{4,6}\)\s*$/u, '');
+      s = s.replace(/\s*โรงพยาบาลทั่วไปขนาดใหญ่\s*$/u, '').trim();
+
+      // 4. Normalize hospital prefixes (รพ., ร.พ., โรงบาล, โรวบาล, โรงเพยาบาล -> โรงพยาบาล)
+      s = s.replace(/^(ร\.?\s*พ\.?|โรงพยาบาล|โรงบาล|โรวบาล|โรงเพยาบาล)\s*/u, 'โรงพยาบาล');
+
+      // Normalize รพร.
+      if (s.startsWith('รพร.')) {
+        const rest = s.slice(4).trim();
+        s = (rest === 'เวียงสระ' || rest === 'ฉวาง')
+          ? 'โรงพยาบาลสมเด็จพระยุพราช' + rest
+          : 'โรงพยาบาล' + rest;
+      }
+
+      // 5. Standalone hospital names missing prefix
+      if (STANDALONE_HOSPITALS[s]) return STANDALONE_HOSPITALS[s];
+      if (s.startsWith('จุฬารัตน์')) s = 'โรงพยาบาล' + s;
+
+      // 6. Common hospital typos
+      if (HOSPITAL_TYPOS[s]) s = HOSPITAL_TYPOS[s];
+
+      return s;
+    }
+
+    function classifySourceType(name, docType) {
+      const n = String(name || '').trim().toLowerCase();
+      const d = String(docType || '').trim();
+      if (n.includes('ประกันสังคม') || n === 'สำนักงานประกัน') return 'other';
+      if (HOSP_KEYWORDS.some(k => n.includes(k))) return 'hospital';
+      if (INS_KEYWORDS.some(k => n.includes(k))) return 'insurance';
+      if (d.includes('รัฐบาล')) return 'hospital';
+      if (d.includes('เอกชน')) return 'insurance';
+      return 'other';
+    }
+
+    let lastLoadedInput = null;
     let processedData = null;
     let chartInstance = null;
     let dailyChartInstance = null;
@@ -433,6 +527,7 @@
     const pdfBtnText = document.getElementById('pdfBtnText');
     const sampleBtn = document.getElementById('sampleBtn');
     const autoExportToggle = document.getElementById('autoExportToggle');
+    const normalizeToggle = document.getElementById('normalizeToggle');
 
     const tabDash = document.getElementById('tabDash');
     const tabInfo = document.getElementById('tabInfo');
@@ -458,6 +553,12 @@
     tabDash.addEventListener('click', () => switchTab('dash'));
     tabInfo.addEventListener('click', () => switchTab('info'));
     printFallbackBtn.addEventListener('click', () => window.print());
+
+    normalizeToggle.addEventListener('change', () => {
+      if (lastLoadedInput) {
+        buildAndRender(lastLoadedInput.parsedList, lastLoadedInput.fileNames, false);
+      }
+    });
 
     dropZone.addEventListener('click', () => fileInput.click());
     dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('dragover'); });
@@ -487,16 +588,16 @@
         '',
         'ลำดับที่,รหัสอ้างอิงคนต่างด้าว,ประเภทคนต่างด้าว,เอกสารประกันสุขภาพ,สถานะทำประกันสุขภาพ,วันที่เริ่มต้นการคุ้มครอง,วันที่สิ้นสุดการคุ้มครอง,แหล่งที่มาข้อมูล',
         '1,RA001,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,01/05/2569,30/10/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)',
-        '2,RA002,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,01/05/2569,30/10/2569,บริษัท เมืองไทยประกันภัย จำกัด (มหาชน)',
-        '3,RA003,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,02/05/2569,01/05/2570,บริษัท วิริยะประกันภัย จำกัด (มหาชน)',
-        '4,RA004,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,หน่วยงานเอกชน,ยกเลิกทำประกันสุขภาพ,02/05/2569,31/10/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)',
-        '5,RA005,มาตรา 63/2 ต่ออายุมติ ครม. 14 ก.ค. 69,หน่วยงานรัฐบาล,ทำประกันสุขภาพ,15/05/2569,14/05/2571,โรงพยาบาลนครพิงค์',
-        '6,RA006,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,15/05/2569,13/11/2569,บริษัท ทิพยประกันภัย จำกัด (มหาชน)',
-        '7,RA007,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,ขึ้นทะเบียนเป็นผู้ประกันตน (ประกันสังคม),ทำประกันสุขภาพ,15/05/2569,14/05/2570,ประกันสังคม',
-        '8,RA008,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,29/04/2569,28/10/2569,บริษัท เมืองไทยประกันภัย จำกัด (มหาชน)'
+        '2,RA002,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,01/05/2569,30/10/2569,เมืองไทยประกันภัย',
+        '3,RA003,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,หน่วยงานเอกชน,ทำประกันสุขภาพ,02/05/2569,01/05/2570,เมืองไทย',
+        '4,RA004,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,หน่วยงานเอกชน,ยกเลิกทำประกันสุขภาพ,02/05/2569,31/10/2569,ทิพยะ',
+        '5,RA005,มาตรา 63/2 ต่ออายุมติ ครม. 14 ก.ค. 69,หน่วยงานรัฐบาล,ทำประกันสุขภาพ,15/05/2569,14/05/2571,รพ.นครพิงค์',
+        '6,RA006,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,ขึ้นทะเบียนเป็นผู้ประกันตน (ประกันสังคม),ทำประกันสุขภาพ,15/05/2569,13/11/2569,วิภาราม',
+        '7,RA007,มาตรา 63/2 ขอใหม่มติ ครม. 11 พ.ย. 68,หน่วยงานรัฐบาล,ทำประกันสุขภาพ,15/05/2569,14/05/2570,โรงพยาบาล บางนา ลำดับ87',
+        '8,RA008,มาตรา 63/2 ต่อายุมติ ครม. 2 ธ.ค. 68,หน่วยงานรัฐบาล,ทำประกันสุขภาพ,29/04/2569,28/10/2569,โรงพยาบาล บางนา'
       ].join('\n');
       const parsed = parseRawCsvText(sampleCsv);
-      buildAndRender([parsed], ['sample_data.csv']);
+      buildAndRender([parsed], ['sample_data.csv'], true);
     });
 
     function showStatus(text, isError = false) {
@@ -564,7 +665,7 @@
           const text = await readFileSmart(f);
           results.push(parseRawCsvText(text));
         }
-        buildAndRender(results, files.map(f => f.name));
+        buildAndRender(results, files.map(f => f.name), true);
       } catch (err) {
         showStatus('เกิดข้อผิดพลาด: ' + err.message, true);
       }
@@ -618,15 +719,18 @@
       return { year: now.getFullYear(), month: now.getMonth() + 1, beYear: now.getFullYear() + 543, monthName: THAI_MONTHS[now.getMonth()] };
     }
 
-    function buildAndRender(parsedList, fileNames) {
+    function buildAndRender(parsedList, fileNames, allowAutoExport = true) {
+      lastLoadedInput = { parsedList, fileNames };
       const allRecords = parsedList.flatMap(p => p.records);
       const periodText = parsedList.find(p => p.periodText)?.periodText || 'ทั้งหมดในไฟล์';
+      const useNormalize = normalizeToggle.checked;
 
       if (!allRecords.length) {
         showStatus('ไม่พบรายการข้อมูลในไฟล์ CSV', true);
         return;
       }
 
+      const rawSourceSet = new Set();
       for (const r of allRecords) {
         const sDt = parseBeDate(r['วันที่เริ่มต้นการคุ้มครอง']);
         const eDt = parseBeDate(r['วันที่สิ้นสุดการคุ้มครอง']);
@@ -636,9 +740,12 @@
         const st = r['สถานะทำประกันสุขภาพ'] || '';
         r._isCancel = st.includes('ยกเลิก');
         r._isActive = !r._isCancel && st.includes('ทำประกัน');
-        r._ins = r['แหล่งที่มาข้อมูล'] || '(ไม่ระบุ)';
+        const rawIns = r['แหล่งที่มาข้อมูล'] || '(ไม่ระบุ)';
+        rawSourceSet.add(rawIns);
+        r._ins = useNormalize ? normalizeSourceName(rawIns) : rawIns;
         r._cat = r['ประเภทคนต่างด้าว'] || '(ไม่ระบุ)';
         r._docType = r['เอกสารประกันสุขภาพ'] || '(ไม่ระบุ)';
+        r._srcType = classifySourceType(r._ins, r._docType);
       }
 
       const target = detectTargetMonth(periodText, allRecords);
@@ -653,8 +760,9 @@
       let activeCount = 0, cancelCount = 0, dur6m = 0, dur1y = 0, durOth = 0;
       const alienSet = new Set();
       const insMap = new Map();
+      const insCompanyMap = new Map();
+      const hospitalMap = new Map();
       const catMap = new Map();
-      const docTypeMap = new Map();
       const dailyMap = new Map();
 
       for (const dLbl of dateOrder) {
@@ -665,7 +773,7 @@
         if (r['รหัสอ้างอิงคนต่างด้าว']) alienSet.add(r['รหัสอ้างอิงคนต่างด้าว']);
 
         if (!insMap.has(r._ins)) {
-          insMap.set(r._ins, { ins: r._ins, m6: 0, y1: 0, oth: 0, active: 0, cancel: 0 });
+          insMap.set(r._ins, { ins: r._ins, srcType: r._srcType, m6: 0, y1: 0, oth: 0, active: 0, cancel: 0 });
         }
         const im = insMap.get(r._ins);
 
@@ -679,7 +787,12 @@
           activeCount++;
           im.active++;
           catMap.set(r._cat, (catMap.get(r._cat) || 0) + 1);
-          docTypeMap.set(r._docType, (docTypeMap.get(r._docType) || 0) + 1);
+
+          if (r._srcType === 'insurance') {
+            insCompanyMap.set(r._ins, (insCompanyMap.get(r._ins) || 0) + 1);
+          } else if (r._srcType === 'hospital') {
+            hospitalMap.set(r._ins, (hospitalMap.get(r._ins) || 0) + 1);
+          }
 
           if (r._dur === '6 เดือน') { dur6m++; im.m6++; dm.m6++; }
           else if (r._dur === '1 ปี') { dur1y++; im.y1++; dm.y1++; }
@@ -699,10 +812,13 @@
       }
 
       const insAgg = Array.from(insMap.values()).sort((a, b) => (b.active - a.active) || (b.cancel - a.cancel) || a.ins.localeCompare(b.ins, 'th'));
+      const insCompanyAgg = Array.from(insCompanyMap.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'th'));
+      const hospitalAgg = Array.from(hospitalMap.entries()).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'th'));
       const catAgg = Array.from(catMap.entries()).map(([cat, count]) => ({ cat, count })).sort((a, b) => b.count - a.count);
-      const docTypeAgg = Array.from(docTypeMap.entries()).map(([doc, count]) => ({ doc, count })).sort((a, b) => b.count - a.count);
 
-      // Peak day inside target month
+      const totalInsCompanyActive = insCompanyAgg.reduce((s, x) => s + x.count, 0);
+      const totalHospitalActive = hospitalAgg.reduce((s, x) => s + x.count, 0);
+
       let peakDay = '-', peakVal = 0;
       for (let i = 0; i < daysInMonth; i++) {
         const lbl = dateOrder[i];
@@ -722,13 +838,20 @@
         activeCount,
         cancelCount,
         distinctIns: insAgg.length,
+        rawDistinctIns: rawSourceSet.size,
+        normalized: useNormalize,
+        distinctInsCompanies: insCompanyAgg.length,
+        distinctHospitals: hospitalAgg.length,
+        totalInsCompanyActive,
+        totalHospitalActive,
         distinctAlien: alienSet.size,
         dur6m,
         dur1y,
         durOth,
         insAgg,
+        insCompanyAgg,
+        hospitalAgg,
         catAgg,
-        docTypeAgg,
         dailyMap,
         peakDay,
         peakVal
@@ -736,9 +859,12 @@
 
       renderDashboard(processedData);
       renderInfographic(processedData);
-      showStatus(`ประมวลผลสำเร็จ: ${allRecords.length.toLocaleString()} รายการ (${insAgg.length} แหล่งที่มาข้อมูล)`);
 
-      if (autoExportToggle.checked) {
+      const mergedDiff = rawSourceSet.size - insAgg.length;
+      const normNote = useNormalize && mergedDiff > 0 ? ` • รวมชื่อซ้ำแล้ว ${mergedDiff} รายการ (${rawSourceSet.size} → ${insAgg.length})` : '';
+      showStatus(`ประมวลผลสำเร็จ: ${allRecords.length.toLocaleString()} รายการ (บ.ประกัน ${insCompanyAgg.length} แห่ง • รพ. ${hospitalAgg.length} แห่ง${normNote})`);
+
+      if (allowAutoExport && autoExportToggle.checked) {
         setTimeout(() => exportToExcel(processedData), 350);
       }
     }
@@ -756,6 +882,7 @@
       document.getElementById('kpiActive').textContent = d.activeCount.toLocaleString();
       document.getElementById('kpiActiveSub').textContent = `(ยกเลิก ${d.cancelCount.toLocaleString()} • ${pctCancel}%)`;
       document.getElementById('kpiIns').textContent = d.distinctIns.toLocaleString();
+      document.getElementById('kpiInsSub').textContent = `(บ.ประกัน ${d.distinctInsCompanies} • รพ. ${d.distinctHospitals})`;
       document.getElementById('kpiTotal').textContent = d.totalRecords.toLocaleString();
       document.getElementById('kpiTotalSub').textContent = `(คนต่างด้าวไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน)`;
       document.getElementById('kpiCancel').textContent = d.cancelCount.toLocaleString();
@@ -767,22 +894,21 @@
       document.getElementById('durCan').textContent = `${d.cancelCount.toLocaleString()} (${pctCancel}%)`;
 
       const top5InsBody = document.getElementById('top5InsBody');
-      top5InsBody.innerHTML = d.insAgg.slice(0, 5).map((item, i) => `
+      top5InsBody.innerHTML = d.insCompanyAgg.slice(0, 5).map((item, i) => `
         <tr class="${i % 2 === 1 ? 'bg-[#f2f8fc]' : 'bg-white'}">
-          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.ins)}</td>
-          <td class="py-2 px-3 text-right font-bold text-[#1f3864]">${item.active.toLocaleString()}</td>
-        </tr>
-      `).join('');
-
-      const top5CatBody = document.getElementById('top5CatBody');
-      top5CatBody.innerHTML = d.catAgg.slice(0, 5).map((item, i) => `
-        <tr class="${i % 2 === 1 ? 'bg-[#f2f8fc]' : 'bg-white'}">
-          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.cat)}</td>
+          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.name)}</td>
           <td class="py-2 px-3 text-right font-bold text-[#1f3864]">${item.count.toLocaleString()}</td>
         </tr>
-      `).join('');
+      `).join('') || '<tr><td colspan="2" class="py-3 text-center text-slate-400">ไม่พบข้อมูลบริษัทประกันภัย</td></tr>';
 
-      // Render Chart.js Top 10
+      const top5HospBody = document.getElementById('top5HospBody');
+      top5HospBody.innerHTML = d.hospitalAgg.slice(0, 5).map((item, i) => `
+        <tr class="${i % 2 === 1 ? 'bg-[#f2f8fc]' : 'bg-white'}">
+          <td class="py-2 px-3 text-slate-700 ${i === 0 ? 'font-bold' : ''}">${i + 1}. ${escapeHtml(item.name)}</td>
+          <td class="py-2 px-3 text-right font-bold text-[#1f3864]">${item.count.toLocaleString()}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="2" class="py-3 text-center text-slate-400">ไม่พบข้อมูลโรงพยาบาล</td></tr>';
+
       const top10 = d.insAgg.slice(0, 10);
       const ctx = document.getElementById('top10Chart').getContext('2d');
       if (chartInstance) chartInstance.destroy();
@@ -824,6 +950,7 @@
       document.getElementById('infoKpiActive').textContent = d.activeCount.toLocaleString();
       document.getElementById('infoKpiActivePct').textContent = `${pctActive}% ของทั้งหมด`;
       document.getElementById('infoKpiIns').textContent = d.distinctIns.toLocaleString();
+      document.getElementById('infoKpiInsSub').textContent = `บ.ประกัน ${d.distinctInsCompanies} • รพ. ${d.distinctHospitals}`;
       document.getElementById('infoKpiTotal').textContent = d.totalRecords.toLocaleString();
       document.getElementById('infoKpiAlien').textContent = `ไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน`;
       document.getElementById('infoKpiCancel').textContent = d.cancelCount.toLocaleString();
@@ -838,63 +965,63 @@
       document.getElementById('infoDur1y').textContent = `${d.dur1y.toLocaleString()} (${pct1y}%)`;
       document.getElementById('infoDurOth').textContent = `${d.durOth.toLocaleString()} (${pctOth}%)`;
 
-      // Top 5 Insurers with Progress Bars
-      const maxIns = d.insAgg[0]?.active || 1;
-      const rankColors = ['#1f3864', '#2e75b6', '#3b82f6', '#60a5fa', '#93c5fd'];
-      document.getElementById('infoTop5InsList').innerHTML = d.insAgg.slice(0, 5).map((item, i) => {
-        const share = d.activeCount ? (item.active / d.activeCount * 100).toFixed(1) : '0.0';
-        const barW = Math.max(4, Math.round((item.active / maxIns) * 100));
+      document.getElementById('infoInsTotalBadge').textContent = `รวม ${d.totalInsCompanyActive.toLocaleString()} ราย`;
+      document.getElementById('infoHospTotalBadge').textContent = `รวม ${d.totalHospitalActive.toLocaleString()} ราย`;
+
+      const maxIns = d.insCompanyAgg[0]?.count || 1;
+      const blueScale = ['#1f3864', '#2e75b6', '#3b82f6', '#60a5fa', '#93c5fd'];
+      document.getElementById('infoTop5InsList').innerHTML = d.insCompanyAgg.slice(0, 5).map((item, i) => {
+        const barW = Math.max(4, Math.round((item.count / maxIns) * 100));
         return `
           <div>
-            <div class="flex items-center justify-between text-xs mb-1">
-              <span class="font-semibold text-slate-700 truncate pr-2">${i + 1}. ${escapeHtml(item.ins)}</span>
-              <span class="font-bold text-[#1f3864] shrink-0">${item.active.toLocaleString()} <span class="text-slate-400 font-normal">(${share}%)</span></span>
+            <div class="flex items-center justify-between text-[11px] mb-0.5">
+              <span class="font-semibold text-slate-700 truncate pr-2">${i + 1}. ${escapeHtml(item.name)}</span>
+              <span class="font-bold text-[#1f3864] shrink-0">${item.count.toLocaleString()}</span>
             </div>
-            <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-              <div style="width:${barW}%; background:${rankColors[i] || '#93c5fd'};" class="h-full rounded-full"></div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div style="width:${barW}%; background:${blueScale[i]};" class="h-full rounded-full"></div>
             </div>
           </div>
         `;
-      }).join('');
+      }).join('') || '<div class="text-xs text-slate-400">ไม่พบข้อมูล</div>';
 
-      // Key Insights Auto-Generated
-      const top1 = d.insAgg[0];
-      const top1Pct = (top1 && d.activeCount) ? (top1.active / d.activeCount * 100).toFixed(1) : '0.0';
-      const top3Sum = d.insAgg.slice(0, 3).reduce((acc, x) => acc + x.active, 0);
-      const top3Pct = d.activeCount ? (top3Sum / d.activeCount * 100).toFixed(1) : '0.0';
-      const dominantDur = (d.dur6m >= d.dur1y && d.dur6m >= d.durOth)
-        ? `ระยะ 6 เดือน (${pct6m}%)`
-        : (d.dur1y >= d.durOth ? `ระยะ 1 ปี (${pct1y}%)` : `ระยะอื่นๆ (${pctOth}%)`);
+      const maxHosp = d.hospitalAgg[0]?.count || 1;
+      const greenScale = ['#385723', '#548235', '#6aa84f', '#8bc34a', '#a9d18e'];
+      document.getElementById('infoTop5HospList').innerHTML = d.hospitalAgg.slice(0, 5).map((item, i) => {
+        const barW = Math.max(4, Math.round((item.count / maxHosp) * 100));
+        return `
+          <div>
+            <div class="flex items-center justify-between text-[11px] mb-0.5">
+              <span class="font-semibold text-slate-700 truncate pr-2">${i + 1}. ${escapeHtml(item.name)}</span>
+              <span class="font-bold text-[#385723] shrink-0">${item.count.toLocaleString()}</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div style="width:${barW}%; background:${greenScale[i]};" class="h-full rounded-full"></div>
+            </div>
+          </div>
+        `;
+      }).join('') || '<div class="text-xs text-slate-400">ไม่พบข้อมูล</div>';
+
+      const topIns = d.insCompanyAgg[0];
+      const topHosp = d.hospitalAgg[0];
+      const insShare = d.activeCount ? (d.totalInsCompanyActive / d.activeCount * 100).toFixed(1) : '0.0';
+      const hospShare = d.activeCount ? (d.totalHospitalActive / d.activeCount * 100).toFixed(1) : '0.0';
 
       const insights = [
-        top1 ? `• <b>อันดับ 1:</b> ${escapeHtml(top1.ins)} ครองสัดส่วน <b>${top1Pct}%</b>` : '',
-        `• <b>Top 3 แหล่งที่มา</b> รวมกันคิดเป็น <b>${top3Pct}%</b> ของกรมธรรม์ Active`,
-        `• ระยะความคุ้มครองหลักคือ <b>${dominantDur}</b>`,
-        d.peakVal > 0 ? `• วันที่เริ่มคุ้มครองสูงสุด: <b>${d.peakDay}</b> (${d.peakVal.toLocaleString()} ราย)` : ''
+        `• <b>บ.ประกันภัย:</b> ${d.totalInsCompanyActive.toLocaleString()} ราย (${insShare}%)`,
+        `• <b>โรงพยาบาล:</b> ${d.totalHospitalActive.toLocaleString()} ราย (${hospShare}%)`,
+        topIns ? `• <b>บ.ประกันอันดับ 1:</b> ${escapeHtml(topIns.name)} (${topIns.count.toLocaleString()})` : '',
+        topHosp ? `• <b>รพ.อันดับ 1:</b> ${escapeHtml(topHosp.name)} (${topHosp.count.toLocaleString()})` : '',
+        d.peakVal > 0 ? `• <b>วันเริ่มคุ้มครองสูงสุด:</b> ${d.peakDay} (${d.peakVal.toLocaleString()} ราย)` : ''
       ].filter(Boolean);
       document.getElementById('infoInsightsList').innerHTML = insights.map(t => `<li>${t}</li>`).join('');
 
-      // Document Types
-      document.getElementById('infoDocTypeList').innerHTML = d.docTypeAgg.slice(0, 4).map(item => {
-        const pct = d.activeCount ? (item.count / d.activeCount * 100).toFixed(1) : '0.0';
-        return `
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-slate-600 truncate">${escapeHtml(item.doc)}</span>
-            <span class="font-bold text-[#1f3864] shrink-0">${item.count.toLocaleString()} (${pct}%)</span>
-          </div>
-        `;
-      }).join('');
-
-      // Categories
       document.getElementById('infoCatList').innerHTML = d.catAgg.slice(0, 4).map((item, i) => {
         const pct = d.activeCount ? (item.count / d.activeCount * 100).toFixed(1) : '0.0';
         return `
-          <div class="bg-[#f8fafc] border border-slate-200 rounded-lg p-2.5 flex items-center justify-between gap-2">
-            <div class="text-xs text-slate-700 leading-snug line-clamp-2">${i + 1}. ${escapeHtml(item.cat)}</div>
-            <div class="text-right shrink-0">
-              <div class="text-sm font-bold text-[#1f3864] font-heading">${item.count.toLocaleString()}</div>
-              <div class="text-[10px] text-slate-400">${pct}%</div>
-            </div>
+          <div class="flex items-center justify-between gap-2 text-[11px] bg-[#f8fafc] border border-slate-100 rounded-md px-2.5 py-1.5">
+            <span class="text-slate-700 truncate">${i + 1}. ${escapeHtml(item.cat)}</span>
+            <span class="font-bold text-[#1f3864] shrink-0">${item.count.toLocaleString()} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
           </div>
         `;
       }).join('');
@@ -949,7 +1076,6 @@
         pdfBtnText.textContent = 'กำลังสร้าง PDF...';
         exportPdfBtn.disabled = true;
 
-        // Temporarily show infographic section so html2canvas can capture it properly
         if (wasHidden) {
           switchTab('info');
           await new Promise(res => setTimeout(res, 250));
@@ -1027,7 +1153,9 @@
 
       ws1.mergeCells('B3:I3');
       ws1.getRow(3).height = 22;
-      ws1.getCell('B3').value = 'ข้อมูลการทำประกันสุขภาพคนต่างด้าว — ภาพรวมทั้งหมด';
+      ws1.getCell('B3').value = d.normalized
+        ? 'ข้อมูลการทำประกันสุขภาพคนต่างด้าว — ภาพรวมทั้งหมด (แยกบริษัทประกันภัย/โรงพยาบาล และรวมชื่อซ้ำแล้ว)'
+        : 'ข้อมูลการทำประกันสุขภาพคนต่างด้าว — ภาพรวมทั้งหมด (แยกบริษัทประกันภัยและโรงพยาบาล)';
       ws1.getCell('B3').font = { name: FONT_MAIN, size: 14, color: { argb: 'FF808080' } };
 
       ws1.mergeCells('B4:E4');
@@ -1056,7 +1184,7 @@
 
       const cards = [
         ['B', 'C', 'FF1F3864', 'กรมธรรม์ Active', d.activeCount, `(ยกเลิก ${d.cancelCount.toLocaleString()} • ${pctCancel}%)`, 'FF1F3864'],
-        ['D', 'E', 'FF2E75B6', 'บริษัทประกัน / แหล่งที่มา', d.distinctIns, '(distinct แหล่งที่มาข้อมูล)', 'FF1F3864'],
+        ['D', 'E', 'FF2E75B6', 'บริษัทประกันภัย / โรงพยาบาล', d.distinctIns, `(บ.ประกัน ${d.distinctInsCompanies} • รพ. ${d.distinctHospitals})`, 'FF1F3864'],
         ['F', 'G', 'FF548235', 'จำนวนรายการทั้งหมด', d.totalRecords, `(คนต่างด้าวไม่ซ้ำ ${d.distinctAlien.toLocaleString()} คน)`, 'FF1F3864'],
         ['H', 'I', 'FFC9A227', 'ยกเลิกทำประกัน', d.cancelCount, `(${pctCancel}% ของทั้งหมด)`, 'FFC00000']
       ];
@@ -1116,20 +1244,20 @@
 
       ws1.getRow(16).height = 26;
       ws1.mergeCells('B16:E16');
-      ws1.getCell('B16').value = 'TOP 5  บริษัทประกัน / แหล่งที่มา (Active)';
+      ws1.getCell('B16').value = 'TOP 5  บริษัทประกันภัย (Active)';
       ws1.getCell('B16').font = { name: FONT_MAIN, size: 13, bold: true, color: { argb: 'FF1F3864' } };
 
       ws1.mergeCells('F16:I16');
-      ws1.getCell('F16').value = 'จำแนกตามประเภทคนต่างด้าว (Active)';
+      ws1.getCell('F16').value = 'TOP 5  โรงพยาบาล (Active)';
       ws1.getCell('F16').font = { name: FONT_MAIN, size: 13, bold: true, color: { argb: 'FF1F3864' } };
 
       ws1.getRow(17).height = 22;
       ws1.mergeCells('B17:D17');
-      ws1.getCell('B17').value = 'บริษัทประกัน / แหล่งที่มา';
+      ws1.getCell('B17').value = 'บริษัทประกันภัย';
       ws1.getCell('E17').value = 'กรมธรรม์';
       ws1.mergeCells('F17:H17');
-      ws1.getCell('F17').value = 'ประเภทคนต่างด้าว (มติ ครม.)';
-      ws1.getCell('I17').value = 'จำนวน (ราย)';
+      ws1.getCell('F17').value = 'โรงพยาบาล';
+      ws1.getCell('I17').value = 'กรมธรรม์';
 
       for (let c = 2; c <= 5; c++) {
         const cell = ws1.getCell(17, c);
@@ -1153,14 +1281,14 @@
         ws1.mergeCells(`B${r}:D${r}`);
         ws1.mergeCells(`F${r}:H${r}`);
 
-        if (d.insAgg[i]) {
-          ws1.getCell(`B${r}`).value = `  ${i + 1}.  ${d.insAgg[i].ins}`;
-          ws1.getCell(`E${r}`).value = d.insAgg[i].active;
+        if (d.insCompanyAgg[i]) {
+          ws1.getCell(`B${r}`).value = `  ${i + 1}.  ${d.insCompanyAgg[i].name}`;
+          ws1.getCell(`E${r}`).value = d.insCompanyAgg[i].count;
           ws1.getCell(`E${r}`).numFmt = '#,##0';
         }
-        if (d.catAgg[i]) {
-          ws1.getCell(`F${r}`).value = `  ${i + 1}.  ${d.catAgg[i].cat}`;
-          ws1.getCell(`I${r}`).value = d.catAgg[i].count;
+        if (d.hospitalAgg[i]) {
+          ws1.getCell(`F${r}`).value = `  ${i + 1}.  ${d.hospitalAgg[i].name}`;
+          ws1.getCell(`I${r}`).value = d.hospitalAgg[i].count;
           ws1.getCell(`I${r}`).numFmt = '#,##0';
         }
         for (let c = 2; c <= 9; c++) {
@@ -1341,23 +1469,23 @@
 
       // ================= SHEET 3: ประกันสรุปรวม =================
       const ws3 = wb.addWorksheet('ประกันสรุปรวม', { views: [{ showGridLines: false, state: 'frozen', xSplit: 1, ySplit: 5 }] });
-      [2.5, 6, 42, 14, 14, 14, 16, 14, 3].forEach((w, i) => ws3.getColumn(i + 1).width = w);
+      [2.5, 6, 42, 16, 14, 14, 14, 16, 14, 3].forEach((w, i) => ws3.getColumn(i + 1).width = w);
 
       ws3.getRow(1).height = 6;
-      for (let c = 1; c <= 9; c++) ws3.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
+      for (let c = 1; c <= 10; c++) ws3.getCell(1, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF2E75B6' } };
 
-      ws3.mergeCells('B2:H2');
+      ws3.mergeCells('B2:I2');
       ws3.getRow(2).height = 32;
-      ws3.getCell('B2').value = 'การซื้อประกันสุขภาพ — แยกตามบริษัท / แหล่งที่มาข้อมูล';
+      ws3.getCell('B2').value = 'การซื้อประกันสุขภาพ — แยกตามบริษัทประกันภัย / โรงพยาบาล';
       ws3.getCell('B2').font = { name: FONT_MAIN, size: 22, bold: true, color: { argb: 'FF1F3864' } };
 
-      ws3.mergeCells('B3:H3');
+      ws3.mergeCells('B3:I3');
       ws3.getRow(3).height = 18;
-      ws3.getCell('B3').value = 'Aggregate by แหล่งที่มาข้อมูล — 6 เดือน / 1 ปี / อื่นๆ (Active) และยอด ยกเลิก';
+      ws3.getCell('B3').value = 'Aggregate by แหล่งที่มาข้อมูล — ระบุประเภท (บริษัทประกันภัย / โรงพยาบาล / อื่นๆ) พร้อมยอด 6 เดือน / 1 ปี / อื่นๆ และยกเลิก';
       ws3.getCell('B3').font = { name: FONT_MAIN, size: 11, color: { argb: 'FF808080' } };
 
       ws3.getRow(5).height = 28;
-      ['#', 'บริษัทประกัน / แหล่งที่มา', '6 เดือน', '1 ปี', 'อื่นๆ', 'รวม Active', 'ยกเลิก'].forEach((h, i) => {
+      ['#', 'บริษัทประกัน / โรงพยาบาล', 'ประเภท', '6 เดือน', '1 ปี', 'อื่นๆ', 'รวม Active', 'ยกเลิก'].forEach((h, i) => {
         const cell = ws3.getCell(5, 2 + i);
         cell.value = h;
         cell.font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
@@ -1365,6 +1493,8 @@
         cell.alignment = { horizontal: i === 1 ? 'left' : 'center', vertical: 'middle' };
         cell.border = thinBorder;
       });
+
+      const typeLabelMap = { insurance: 'บริษัทประกันภัย', hospital: 'โรงพยาบาล', other: 'อื่นๆ/ประกันสังคม' };
 
       d.insAgg.forEach((item, idx) => {
         const r = 6 + idx;
@@ -1379,12 +1509,16 @@
         ws3.getCell(r, 3).font = { name: FONT_MAIN, size: 11, bold: idx < 5, color: { argb: 'FF404040' } };
         ws3.getCell(r, 3).alignment = { horizontal: 'left', vertical: 'middle' };
 
+        ws3.getCell(r, 4).value = typeLabelMap[item.srcType] || 'อื่นๆ';
+        ws3.getCell(r, 4).font = { name: FONT_MAIN, size: 10, bold: true, color: { argb: item.srcType === 'hospital' ? 'FF548235' : (item.srcType === 'insurance' ? 'FF2E75B6' : 'FF808080') } };
+        ws3.getCell(r, 4).alignment = { horizontal: 'center', vertical: 'middle' };
+
         const vals = [
-          [4, item.m6 > 0 ? item.m6 : null, false, 'FF404040'],
-          [5, item.y1 > 0 ? item.y1 : null, false, 'FF404040'],
-          [6, item.oth > 0 ? item.oth : null, false, 'FF404040'],
-          [7, { formula: `SUM(D${r}:F${r})` }, true, 'FF1F3864'],
-          [8, item.cancel > 0 ? item.cancel : null, true, 'FFC00000']
+          [5, item.m6 > 0 ? item.m6 : null, false, 'FF404040'],
+          [6, item.y1 > 0 ? item.y1 : null, false, 'FF404040'],
+          [7, item.oth > 0 ? item.oth : null, false, 'FF404040'],
+          [8, { formula: `SUM(E${r}:G${r})` }, true, 'FF1F3864'],
+          [9, item.cancel > 0 ? item.cancel : null, true, 'FFC00000']
         ];
         vals.forEach(([ci, v, isBold, col]) => {
           const sc = ws3.getCell(r, ci);
@@ -1394,7 +1528,7 @@
           sc.alignment = { horizontal: 'right', vertical: 'middle' };
         });
 
-        for (let c = 2; c <= 8; c++) {
+        for (let c = 2; c <= 9; c++) {
           ws3.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: bg } };
           ws3.getCell(r, c).border = thinBorder;
         }
@@ -1402,32 +1536,31 @@
 
       const totR3 = 6 + d.insAgg.length;
       ws3.getRow(totR3).height = 26;
-      ws3.mergeCells(`B${totR3}:C${totR3}`);
+      ws3.mergeCells(`B${totR3}:D${totR3}`);
       ws3.getCell(`B${totR3}`).value = 'รวมทั้งหมด';
       ws3.getCell(`B${totR3}`).font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
       ws3.getCell(`B${totR3}`).alignment = { horizontal: 'center', vertical: 'middle' };
-      ws3.getCell(`B${totR3}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
-      ws3.getCell(`C${totR3}`).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
-      ws3.getCell(`B${totR3}`).border = thinBorder;
-      ws3.getCell(`C${totR3}`).border = thinBorder;
+      for (let c = 2; c <= 4; c++) {
+        ws3.getCell(totR3, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1F3864' } };
+        ws3.getCell(totR3, c).border = thinBorder;
+      }
 
-      for (let c = 4; c <= 8; c++) {
+      for (let c = 5; c <= 9; c++) {
         const colL = colLetter(c);
         const ct = ws3.getCell(totR3, c);
         ct.value = { formula: `SUM(${colL}6:${colL}${totR3 - 1})` };
         ct.numFmt = '#,##0';
         ct.font = { name: FONT_MAIN, size: 12, bold: true, color: { argb: 'FFFFFFFF' } };
-        ct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c === 8 ? 'FFC00000' : 'FF1F3864' } };
+        ct.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: c === 9 ? 'FFC00000' : 'FF1F3864' } };
         ct.alignment = { horizontal: 'right', vertical: 'middle' };
         ct.border = thinBorder;
       }
 
-      // Embed Chart image into Sheet 3
       const chartCanvas = document.getElementById('top10Chart');
       if (chartCanvas) {
         const imgBase64 = chartCanvas.toDataURL('image/png');
         const imgId = wb.addImage({ base64: imgBase64, extension: 'png' });
-        ws3.addImage(imgId, { tl: { col: 9, row: 4 }, ext: { width: 540, height: 340 } });
+        ws3.addImage(imgId, { tl: { col: 10, row: 4 }, ext: { width: 540, height: 340 } });
       }
 
       const buf = await wb.xlsx.writeBuffer();
